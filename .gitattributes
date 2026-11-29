@@ -1,1 +1,9 @@
-update.json text=false
+# Text files are stored with LF in the repository; checkouts follow core.autocrlf
+# (CRLF on Windows). Binaries are detected and left alone.
+* text=auto
+
+# cmd.exe misreads batch files with LF endings
+*.bat text eol=crlf
+
+# Update manifests are served to clients as they are, never convert them
+update*.json -text
