@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QSet>
 #include <QTimer>
 #include <libtorrent/session.hpp>
 
@@ -31,6 +32,9 @@ private:
     const QString magnetLink;
     const QString downloadDir;
     QTimer *timer=nullptr;
+    int pollCount = 0;
+    int lastLoggedState = -1;
+    QSet<QString> loggedTrackerErrors;
 
 private slots:
     void processLibtorrentEvents();

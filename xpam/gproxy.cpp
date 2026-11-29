@@ -34,7 +34,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #endif
 #include "winutils.h"
 
-GProxy::GProxy(QString gpDir, QString gpExe, QString gpMode, QString gpServer, QString w3exe, QString w3p, QString gpPlink, bool gpFt)
+GProxy::GProxy(QString gpDir, QString gpExe, QString gpMode, QString gpServer, QString w3exe, QString w3p)
 {
     abort=false;
     workdir=gpDir;
@@ -43,8 +43,6 @@ GProxy::GProxy(QString gpDir, QString gpExe, QString gpMode, QString gpServer, Q
     server=gpServer;
     w3Exename=w3exe;
     w3Path=w3p;
-    plink=gpPlink;
-    ft=gpFt;
 
     this->killedForcefully = false;
 }
@@ -62,13 +60,8 @@ void GProxy::readStdout() {
     args << "--mode=" + mode;
     args << "--pvpgn-server=" + server;
 
-    if (ft) {
-        args << "--ft=1";
-        args << "--plink=\""+plink+"\"";
-    }
-    else {
-        args << "--ft=0";
-    }
+    //Auto port forwarding (--ft=1) was removed from the client; keep telling gproxy it is off
+    args << "--ft=0";
 
     qDebug() << args.join(" ");
 
@@ -98,7 +91,7 @@ void GProxy::readStdout() {
             //general
             if (tokens.size() >= 4 && tokens[1] == "SYSTEM" && tokens[2] == "LOG_INFO" && tokens[3] == "GPROXY READY") {
                 qDebug() << "gpr";
-                emit gproxyReady(w3Exename, ft);
+                emit gproxyReady(w3Exename);
             }
             else if (tokens.size() >= 4 && tokens[1] == "SYSTEM" && tokens[2] == "LOG_INFO" && tokens[3] == "GPROXY EXITING") {
                 emit sendLine("Received the EXIT signal");

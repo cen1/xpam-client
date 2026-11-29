@@ -82,9 +82,6 @@ Config::Config()
                      settings.value("WAR3_LATEST/path", Registry::getW3dir()).toString())
                      .toString().replace(QChar('\\'), QChar('/'));
     GPROXY_SERVER = settings.value("server", "server.eurobattle.net").toString();
-    PLINK = EUROPATH+"/plink.exe";
-    SOCKS = EUROPATH+"/proxychains_win32_x86.exe";
-    SOCKS_CFG = EUROPATH+"/proxychains.conf";
 
     DOCPATH     = QStandardPaths::locate(QStandardPaths::DocumentsLocation, QString(), QStandardPaths::LocateDirectory)+"Warcraft III";
     DOCMAPPATH  = QStandardPaths::locate(QStandardPaths::DocumentsLocation, QString(), QStandardPaths::LocateDirectory)+"Warcraft III/Maps";
@@ -120,9 +117,16 @@ Config::Config()
     // List of checkboxes which are standing for Warcraft 3 arguments
     W3_OPTIONS.append("windowed");
     W3_OPTIONS.append("fullscreen");
+    W3_OPTIONS.append("borderless");
     W3_OPTIONS.append("opengl");
     W3_OPTIONS.append("gproxy");
-    W3_OPTIONS.append("pfEnable");
+    W3_OPTIONS.append("truewidescreen");
+
+    // Display modes are mutually exclusive. Order doubles as the priority used when
+    // an ini file somehow ends up with more than one of them enabled.
+    W3_DISPLAY_OPTIONS.append("borderless");
+    W3_DISPLAY_OPTIONS.append("fullscreen");
+    W3_DISPLAY_OPTIONS.append("windowed");
 
     // List of XPAM options
     XPAM_OPTIONS.append("updates");

@@ -16,6 +16,7 @@ set(XPAM_SOURCES
     patcher.cpp
     bnethash.cpp
     rest.cpp
+    livegames.cpp
 )
 
 # Header files
@@ -38,6 +39,7 @@ set(XPAM_HEADERS
     patcher.h
     bnethash.h
     rest.h
+    livegames.h
 )
 
 # UI files
@@ -79,6 +81,12 @@ target_compile_definitions(xpam PRIVATE
     STORMLIB_NO_AUTO_LINK
 )
 
+# Fill the GAMES tab with made up games instead of calling the API, to test the layout
+option(XPAM_LIVEGAMES_FAKE_DATA "Show made up live games on the GAMES tab" OFF)
+if(XPAM_LIVEGAMES_FAKE_DATA)
+    target_compile_definitions(xpam PRIVATE LIVEGAMES_FAKE_DATA)
+endif()
+
 # Link libraries
 target_link_libraries(xpam PRIVATE
     Qt6::Core
@@ -93,6 +101,7 @@ target_link_libraries(xpam PRIVATE
     StormLib::storm
     version.lib  # Windows version API
     Psapi.lib    # Windows Process API
+    winmm.lib    # PlaySound, live games notifications
 )
 
 # Windows manifest for UAC elevation

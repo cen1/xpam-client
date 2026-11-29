@@ -37,6 +37,7 @@ namespace Ui {
 class MainWindow;
 }
 class W3DownloadDialog;
+class QFileSystemWatcher;
 
 class MainWindow : public QMainWindow
 {
@@ -74,6 +75,8 @@ private slots:
     void initGproxyOptions();
     void initXpamOptions();
     void initClientOptions();
+    void loadDotaOptions();
+    void watchConfigFile(const QString &path);
 
     void on_pushButtonGPCL_clicked();
     void on_pushButtonGPNOTEPAD_clicked();
@@ -97,7 +100,10 @@ private slots:
     void on_pushButton_war129Clear_clicked();
 
     void on_pushButton_DotaConfig_clicked();
+    void on_pushButton_DownloadLatest_clicked();
 
+#ifdef XPAM_ACCOUNT_LOGIN
+    //Account login, compiled out with its widgets (see mainwindow.cpp)
     void on_pushButton_login_clicked();
 
     void on_pushButton_diff_account_clicked();
@@ -105,12 +111,15 @@ private slots:
     void on_lineEdit_username_returnPressed();
 
     void on_lineEdit_password_returnPressed();
+#endif
 
     void on_pushButtonGPNOTEPAD_CFG_clicked();
 
     void on_pushButtonClientConfig_clicked();
 
     void on_tabWidget_currentChanged(int index);
+    void configFileChanged(QString path);
+    void reloadWatchedConfigs();
 
     void showServerStatus();
 
@@ -118,11 +127,12 @@ private slots:
     void on_pushButton_download_128_clicked();
     void on_pushButton_download_129_clicked();
 
+    void handleTrueWidescreenMenus();
+
 public slots:
-    void gproxyReady(QString w3Exename, bool ft);
+    void gproxyReady(QString w3Exename);
     void gproxyExiting(bool killedForcefully);
     void receiveLine(QString line);
-    void receiveLineW3(QString line);
     void w3Exited();
 
     void updateFinished(bool restartNeeded, bool ok, bool isUpToDate, bool retry, int type);
@@ -141,10 +151,14 @@ private:
     void unlockTabs();
     void removeLastLine();
     void status(QString status);
+#ifdef XPAM_ACCOUNT_LOGIN
     void initLogin();
+    void doLogin();
+#endif
 
     bool isStartupUpdate;
     QTimer *serverStatusTimer;
+    QFileSystemWatcher *configWatcher;
 
     //window moving
     bool down;
@@ -156,15 +170,20 @@ private:
     QSize normalsize;
     int lastCheckedMap=0;
 
-    void startW3AndGproxy(bool ft=false);
-    void runW3(bool ft=false);
+    void startW3AndGproxy();
+    void runW3();
+    void normalizeDisplayMode(const QString &postfix, const QString &preferred, QSettings &settings);
+    void applyTrueWidescreen(bool enabled, bool interactive);
+    void revertTrueWidescreen(bool state);
+    int trueWidescreenMenuLayout();
 
     void diffW3Update(QString version);
     int checkMapUpdates();
+    int loadMapEntries(const QByteArray &jsonba);
+    bool resolveMapEntry(const QJsonObject &mapEntry, QString &fullPath, bool &complete);
     int checkW3LoaderFiles();
     //void rewriteGproxyCfg(QString username, QString secret);
     void tmpPlumbing();
-    void doLogin();
     void setupWebLinkProtoHandlers();
     void initTorrentDownload();
     void startW3Download(int version);

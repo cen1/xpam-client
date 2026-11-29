@@ -27,6 +27,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <QProcess>
 #include <QThread>
 #include <QDebug>
+#include <QFile>
+#include <QDir>
 #include "winutils.h"
 #include "logger.h"
 #include "registry.h"
@@ -34,12 +36,89 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 const QString W3::W3_126="126";
 const QString W3::W3_LATEST="LATEST";
 
-W3::W3(QString w, QString e, QStringList a, Config * c, bool cFt) {
+//W3TrueWidescreen (https://github.com/Hr0ffT/W3TrueWidescreen) is an unstretched widescreen
+//mod for 1.26a. Mss32.dll (Miles) globs the game folder for *.mix on its own and loads every
+//match, and the mod has no off switch of its own: its ini defaults every option to on, so an
+//emptied or deleted ini makes it more active, not less. Presence of the file is therefore the
+//only on/off switch, and disabling means parking it under a name Miles does not glob.
+//".off" rather than a ".mix.disabled" suffix on purpose: Windows wildcard matching also tests
+//8.3 short names, where an extension merely starting with "mix" can still match *.mix.
+const QString W3::TWS_MIX="W3TrueWidescreen.mix";
+const QString W3::TWS_MIX_OFF="W3TrueWidescreen.off";
+const QString W3::TWS_INI="W3TrueWidescreen.ini";
+
+//True if either name is present, i.e. the mod is in the folder at all. Users without it
+//installed must not see errors from the option, since the client never ships the files.
+bool W3::trueWidescreenInstalled(Config * config) {
+    QString dir = config->getW3Path(config->W3_KEY_126);
+    if (dir=="") return false;
+    return QFile::exists(dir+"/"+TWS_MIX) || QFile::exists(dir+"/"+TWS_MIX_OFF);
+}
+
+bool W3::trueWidescreenEnabled(Config * config) {
+    QString dir = config->getW3Path(config->W3_KEY_126);
+    if (dir=="") return false;
+    return QFile::exists(dir+"/"+TWS_MIX);
+}
+
+//Brings the 1.26 folder in line with "enable". Returns false and fills err only when the
+//requested state could not be reached; already being in it is a no-op success.
+bool W3::setTrueWidescreen(Config * config, bool enable, int menuLayout, QString &err) {
+    QString dir = config->getW3Path(config->W3_KEY_126);
+    if (dir=="") {
+        err="Warcraft III 1.26 folder is not set";
+        return false;
+    }
+    QString active = dir+"/"+TWS_MIX;
+    QString parked = dir+"/"+TWS_MIX_OFF;
+
+    //Both names present means an update dropped a fresh .mix next to a parked one. The .mix
+    //is the newer file, so throw the parked copy away instead of resurrecting it later.
+    if (QFile::exists(active) && QFile::exists(parked) && !QFile::remove(parked)) {
+        err="Could not remove "+parked;
+        return false;
+    }
+
+    if (enable) {
+        if (!QFile::exists(active)) {
+            if (!QFile::exists(parked)) {
+                err=TWS_MIX+" is missing from the Warcraft III 1.26 folder";
+                return false;
+            }
+            if (!QFile::rename(parked, active)) {
+                err="Could not rename "+parked+" to "+active;
+                return false;
+            }
+        }
+        //DracoL1ch's DotA maps carry their own WideScreen option, which this client exposes on
+        //the DotA tab. With DotAOriginal=0 the mod patches that option out in memory while such
+        //a map runs, so our checkbox would silently stop doing anything. =1 keeps it in charge.
+        //Written through WinAPI rather than QSettings, which would strip the ini's comments.
+        QString ini = QDir::toNativeSeparators(dir+"/"+TWS_INI);
+        WritePrivateProfileStringA("W3TrueWidescreen", "DotAOriginal", "1", ini.toLocal8Bit().constData());
+        //The user picks between the mod's two sensible menu layouts. 3 (the mod's default) widens
+        //the menus unstretched, but on the Battle.net screens it keeps the banner, server logo and
+        //panel contents at 4:3 size in the middle of the widened panels (by design, not a bug),
+        //which leaves wide empty margins on PvPGN servers. 0 lays the menus out stretched as in
+        //the original game. Either way games themselves get the unstretched widescreen view.
+        WritePrivateProfileStringA("W3TrueWidescreen", "MenuLayout", QByteArray::number(menuLayout).constData(), ini.toLocal8Bit().constData());
+        return true;
+    }
+
+    //Nothing to park: the mod is not in the folder, which is already the disabled state
+    if (!QFile::exists(active)) return true;
+    if (!QFile::rename(active, parked)) {
+        err="Could not rename "+active+" to "+parked;
+        return false;
+    }
+    return true;
+}
+
+W3::W3(QString w, QString e, QStringList a, Config * c) {
     workdir=w;
     exedir=e;
     args=a;
     config = c;
-    ft = cFt;
 }
 
 W3::~W3() {
@@ -50,23 +129,7 @@ void W3::startW3() {
     QProcess p;
     p.setWorkingDirectory(workdir);
 
-    if (ft) {
-
-        QStringList sArgs;
-        //sArgs << config->SOCKS;
-        sArgs << "-f";
-        sArgs << config->SOCKS_CFG;
-        sArgs << exedir;
-        sArgs << args;
-
-        qDebug() << sArgs.join(" ");
-        //p.start(sArgs.join(" "));
-        p.start(config->SOCKS, sArgs);
-        //p.start("\"C:/Program Files (x86)/Eurobattle.net/proxychains_win32_x86.exe\" -f \"C:/Program Files (x86)/Eurobattle.net/proxychains.conf\" \"E:/Warcraft III/w3l.exe\" \"-windowed\"");
-    }
-    else {
-        p.start(exedir, args);
-    }
+    p.start(exedir, args);
 
     if (!p.waitForStarted()) {
         emit w3Exited();
@@ -74,13 +137,6 @@ void W3::startW3() {
     }
 
     while(true) {
-        if (ft) {
-            p.waitForReadyRead(100);
-            while (p.canReadLine()) {
-                QString line(p.readLine());
-                emit log(line);
-            }
-        }
         QThread::sleep(1);
         if (p.state() != QProcess::Running) {
             break;

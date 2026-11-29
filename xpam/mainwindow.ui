@@ -135,6 +135,10 @@ QTabBar::tab:selected{
   border-image: url(&quot;:/assets/back.png&quot;) 0 0 0 0 stretch stretch;
   border-width: 0px;
 }
+#tabGames {
+  border-image: url(&quot;:/assets/back.png&quot;) 0 0 0 0 stretch stretch;
+  border-width: 0px;
+}
 #tabGproxy {
   border-image: url(&quot;:/assets/back.png&quot;) 0 0 0 0 stretch stretch;
   border-width: 0px;
@@ -218,6 +222,10 @@ QCheckBox::indicator:checked {
   background-image: url(&quot;:/assets/gwselect3.png&quot;);
   background-repeat: no-repeat;
 }
+/* The images are 400x350, the buttons 404x354 to fit them inside the 2px border */
+#pushButton128, #pushButton126 {
+  padding: 0px;
+}
 
 #pushButtonGWN:hover {
   border-color: #007dc1;
@@ -272,7 +280,7 @@ QCheckBox::indicator:checked {
          <enum>Qt::LayoutDirection::LeftToRight</enum>
         </property>
         <property name="currentIndex">
-         <number>2</number>
+         <number>0</number>
         </property>
         <widget class="QWidget" name="tabLauncher">
          <property name="sizePolicy">
@@ -352,14 +360,14 @@ or manually host your games.</string>
                   </property>
                   <property name="minimumSize">
                    <size>
-                    <width>400</width>
-                    <height>350</height>
+                    <width>404</width>
+                    <height>354</height>
                    </size>
                   </property>
                   <property name="maximumSize">
                    <size>
-                    <width>400</width>
-                    <height>350</height>
+                    <width>404</width>
+                    <height>354</height>
                    </size>
                   </property>
                   <property name="font">
@@ -385,14 +393,14 @@ or manually host your games.</string>
                   </property>
                   <property name="minimumSize">
                    <size>
-                    <width>400</width>
-                    <height>350</height>
+                    <width>404</width>
+                    <height>354</height>
                    </size>
                   </property>
                   <property name="maximumSize">
                    <size>
-                    <width>400</width>
-                    <height>350</height>
+                    <width>404</width>
+                    <height>354</height>
                    </size>
                   </property>
                   <property name="cursor">
@@ -413,7 +421,7 @@ or manually host your games.</string>
                 <item>
                  <widget class="QPushButton" name="pushButton129">
                   <property name="text">
-                   <string>Warcraft III 1.29 (Experimental)</string>
+                   <string> Warcraft III 1.29 (Experimental) </string>
                   </property>
                  </widget>
                 </item>
@@ -461,6 +469,196 @@ or manually host your games.</string>
              </spacer>
             </item>
            </layout>
+          </item>
+         </layout>
+        </widget>
+        <widget class="QWidget" name="tabGames">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <attribute name="title">
+          <string>  GAMES  </string>
+         </attribute>
+         <layout class="QVBoxLayout" name="verticalLayout_games">
+          <property name="leftMargin">
+           <number>18</number>
+          </property>
+          <property name="topMargin">
+           <number>12</number>
+          </property>
+          <property name="rightMargin">
+           <number>18</number>
+          </property>
+          <property name="bottomMargin">
+           <number>12</number>
+          </property>
+          <item>
+           <widget class="QTabWidget" name="tabWidgetGames">
+            <property name="styleSheet">
+             <string notr="true">QTabWidget::tab-bar {
+  alignment: center;
+}
+QTabWidget::pane {
+  border: none;
+}
+#tabGamesDota, #tabGamesMelee, #tabGamesCg {
+  background: transparent;
+}
+QTabBar::tab {
+  background-color: #222222;
+  color: #B4B4B4;
+  border: 1px solid #4C4C4C;
+  min-width: 90px;
+  height: 24px;
+  padding: 0px 12px;
+  margin: 0px;
+  font-family: &quot;Lucida Sans Unicode&quot;;
+  font-size: 12px;
+  font-weight: bold;
+}
+QTabBar::tab:first {
+  border-top-left-radius: 4px;
+  border-bottom-left-radius: 4px;
+}
+QTabBar::tab:last {
+  border-top-right-radius: 4px;
+  border-bottom-right-radius: 4px;
+}
+QTabBar::tab:hover {
+  background-color: #2e2e2e;
+  color: white;
+}
+QTabBar::tab:selected {
+  background-color: #007dc1;
+  border-color: #007dc1;
+  color: white;
+}
+QTextBrowser {
+  background-color: #222222;
+  color: white;
+  border: 2px solid #4C4C4C;
+  font-family: &quot;Lucida Sans Unicode&quot;;
+  font-size: 12px;
+  padding: 4px;
+}</string>
+            </property>
+            <property name="currentIndex">
+             <number>0</number>
+            </property>
+            <property name="htmlStyleSheet" stdset="0">
+             <string notr="true">body { color: white; }
+p.note { margin-top: 4px; margin-bottom: 4px; font-style: italic; }
+p.bot { margin-top: 6px; margin-bottom: 2px; }
+table.section { margin-top: 4px; }
+td.bar { background-color: #4C4C4C; font-weight: bold; }
+td.head { background-color: #2e2e2e; color: #B4B4B4; font-weight: bold; }
+td.row { background-color: #262626; }
+td.alt { background-color: #2e2e2e; }
+.muted { color: #969696; }
+.slots { color: #55aa00; }</string>
+            </property>
+            <widget class="QWidget" name="tabGamesDota">
+             <attribute name="title">
+              <string>DOTA</string>
+             </attribute>
+             <layout class="QVBoxLayout" name="verticalLayout_gamesDota">
+              <property name="spacing">
+               <number>6</number>
+              </property>
+              <property name="leftMargin">
+               <number>0</number>
+              </property>
+              <property name="topMargin">
+               <number>8</number>
+              </property>
+              <property name="rightMargin">
+               <number>0</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item>
+               <widget class="QTextBrowser" name="textBrowser_gamesDota">
+                <property name="horizontalScrollBarPolicy">
+                 <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QCheckBox" name="checkBox_notifyDota">
+                <property name="text">
+                 <string>Play a sound when a new DotA lobby is created</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+            <widget class="QWidget" name="tabGamesMelee">
+             <attribute name="title">
+              <string>MELEE</string>
+             </attribute>
+             <layout class="QVBoxLayout" name="verticalLayout_gamesMelee">
+              <property name="spacing">
+               <number>6</number>
+              </property>
+              <property name="leftMargin">
+               <number>0</number>
+              </property>
+              <property name="topMargin">
+               <number>8</number>
+              </property>
+              <property name="rightMargin">
+               <number>0</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item>
+               <widget class="QTextBrowser" name="textBrowser_gamesMelee">
+                <property name="horizontalScrollBarPolicy">
+                 <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QCheckBox" name="checkBox_notifyMelee">
+                <property name="text">
+                 <string>Play a sound when someone starts searching for a melee game</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+            <widget class="QWidget" name="tabGamesCg">
+             <attribute name="title">
+              <string>CG</string>
+             </attribute>
+             <layout class="QVBoxLayout" name="verticalLayout_gamesCg">
+              <property name="leftMargin">
+               <number>0</number>
+              </property>
+              <property name="topMargin">
+               <number>8</number>
+              </property>
+              <property name="rightMargin">
+               <number>0</number>
+              </property>
+              <property name="bottomMargin">
+               <number>0</number>
+              </property>
+              <item>
+               <widget class="QTextBrowser" name="textBrowser_gamesCg">
+                <property name="horizontalScrollBarPolicy">
+                 <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </widget>
           </item>
          </layout>
         </widget>
@@ -869,7 +1067,7 @@ or manually host your games.</string>
                </size>
               </property>
               <property name="text">
-               <string>Open Client log file</string>
+               <string> Open Client log file </string>
               </property>
              </widget>
             </item>
@@ -882,7 +1080,7 @@ or manually host your games.</string>
                </size>
               </property>
               <property name="text">
-               <string>Open Client config file</string>
+               <string> Open Client config file </string>
               </property>
              </widget>
             </item>
@@ -906,7 +1104,7 @@ or manually host your games.</string>
             <item>
              <widget class="QTabWidget" name="tabWidgetWarcraft">
               <property name="currentIndex">
-               <number>2</number>
+               <number>0</number>
               </property>
               <widget class="QWidget" name="tabW3_126">
                <attribute name="title">
@@ -1068,6 +1266,67 @@ or manually host your games.</string>
                      </property>
                     </widget>
                    </item>
+                   <item>
+                    <widget class="QCheckBox" name="checkBox_truewidescreen_126">
+                     <property name="toolTip">
+                      <string>Loads W3TrueWidescreen.mix from the Warcraft III 1.26 folder. Needs Direct3D: with OpenGL enabled everything works except the backing behind the console.</string>
+                     </property>
+                     <property name="text">
+                      <string>Use W3TrueWidescreen mod</string>
+                     </property>
+                    </widget>
+                   </item>
+                   <item>
+                    <widget class="QWidget" name="widget_truewidescreen_menus_126" native="true">
+                     <layout class="QVBoxLayout" name="verticalLayout_tws_menus_126">
+                      <property name="leftMargin">
+                       <number>20</number>
+                      </property>
+                      <property name="topMargin">
+                       <number>0</number>
+                      </property>
+                      <property name="rightMargin">
+                       <number>0</number>
+                      </property>
+                      <property name="bottomMargin">
+                       <number>0</number>
+                      </property>
+                      <item>
+                       <widget class="QRadioButton" name="radioButton_tws_menus_stretched_126">
+                        <property name="toolTip">
+                         <string>Menus and Battle.net screens look as in the original game. Games are still unstretched widescreen. (MenuLayout=0)</string>
+                        </property>
+                        <property name="text">
+                         <string>Stretched menus (original look)</string>
+                        </property>
+                        <property name="checked">
+                         <bool>true</bool>
+                        </property>
+                       </widget>
+                      </item>
+                      <item>
+                       <widget class="QRadioButton" name="radioButton_tws_menus_wide_126">
+                        <property name="toolTip">
+                         <string>Menus are widened without stretching. On Battle.net screens the banner and panel contents stay 4:3 sized in the middle. (MenuLayout=3)</string>
+                        </property>
+                        <property name="text">
+                         <string>Unstretched widescreen menus</string>
+                        </property>
+                       </widget>
+                      </item>
+                     </layout>
+                    </widget>
+                   </item>
+                   <item>
+                    <widget class="QLabel" name="label_truewidescreen_126">
+                     <property name="text">
+                      <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Unstretched widescreen for 1.26a. &lt;a href=&quot;https://github.com/Hr0ffT/W3TrueWidescreen&quot;&gt;&lt;span style=&quot; text-decoration: underline; color: #85c3e5;&quot;&gt;About this mod&lt;/span&gt;&lt;/a&gt;.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+                     </property>
+                     <property name="openExternalLinks">
+                      <bool>true</bool>
+                     </property>
+                    </widget>
+                   </item>
                   </layout>
                  </widget>
                 </item>
@@ -1224,16 +1483,16 @@ or manually host your games.</string>
                     </widget>
                    </item>
                    <item>
-                    <widget class="QCheckBox" name="checkBox_gproxy_128">
+                    <widget class="QCheckBox" name="checkBox_borderless_128">
                      <property name="text">
-                      <string>Use GProxy</string>
+                      <string>Borderless Window</string>
                      </property>
                     </widget>
                    </item>
                    <item>
-                    <widget class="QCheckBox" name="checkBox_pfEnable_128">
+                    <widget class="QCheckBox" name="checkBox_gproxy_128">
                      <property name="text">
-                      <string>Use Port Forwarding</string>
+                      <string>Use GProxy</string>
                      </property>
                     </widget>
                    </item>
@@ -1393,16 +1652,16 @@ or manually host your games.</string>
                     </widget>
                    </item>
                    <item>
-                    <widget class="QCheckBox" name="checkBox_gproxy_129">
+                    <widget class="QCheckBox" name="checkBox_borderless_129">
                      <property name="text">
-                      <string>Use GProxy</string>
+                      <string>Borderless Window</string>
                      </property>
                     </widget>
                    </item>
                    <item>
-                    <widget class="QCheckBox" name="checkBox_pfEnable_129">
+                    <widget class="QCheckBox" name="checkBox_gproxy_129">
                      <property name="text">
-                      <string>Use Port Forwarding</string>
+                      <string>Use GProxy</string>
                      </property>
                     </widget>
                    </item>
@@ -1426,129 +1685,6 @@ or manually host your games.</string>
               </widget>
              </widget>
             </item>
-            <item>
-             <widget class="QGroupBox" name="groupBox_pf">
-              <property name="maximumSize">
-               <size>
-                <width>320</width>
-                <height>16777215</height>
-               </size>
-              </property>
-              <property name="title">
-               <string>Port Forwarding Account</string>
-              </property>
-              <layout class="QVBoxLayout" name="verticalLayout_11">
-               <item>
-                <widget class="QLabel" name="label_register">
-                 <property name="text">
-                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Don't have an account yet? &lt;a href=&quot;http://warden.eurobattle.net/pvpgn/createaccount&quot;&gt;&lt;span style=&quot; text-decoration: underline; color:#85c3e5;&quot;&gt;Register&lt;/span&gt;&lt;/a&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-                 </property>
-                 <property name="openExternalLinks">
-                  <bool>true</bool>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QLabel" name="label_offline">
-                 <property name="text">
-                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;You are currently &lt;span style=&quot; color:#ff6b4e;&quot;&gt;offline&lt;/span&gt;.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QLabel" name="label_online">
-                 <property name="text">
-                  <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;You are currently &lt;span style=&quot; color:#55aa00;&quot;&gt;online&lt;/span&gt; as &lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QLineEdit" name="lineEdit_username">
-                 <property name="minimumSize">
-                  <size>
-                   <width>150</width>
-                   <height>0</height>
-                  </size>
-                 </property>
-                 <property name="placeholderText">
-                  <string>username</string>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QLineEdit" name="lineEdit_password">
-                 <property name="minimumSize">
-                  <size>
-                   <width>150</width>
-                   <height>0</height>
-                  </size>
-                 </property>
-                 <property name="echoMode">
-                  <enum>QLineEdit::EchoMode::Password</enum>
-                 </property>
-                 <property name="placeholderText">
-                  <string>password</string>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QPushButton" name="pushButton_login">
-                 <property name="minimumSize">
-                  <size>
-                   <width>150</width>
-                   <height>0</height>
-                  </size>
-                 </property>
-                 <property name="text">
-                  <string>Login</string>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QPushButton" name="pushButton_diff_account">
-                 <property name="minimumSize">
-                  <size>
-                   <width>150</width>
-                   <height>0</height>
-                  </size>
-                 </property>
-                 <property name="text">
-                  <string>Use different account</string>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QLabel" name="label_6">
-                 <property name="maximumSize">
-                  <size>
-                   <width>300</width>
-                   <height>16777215</height>
-                  </size>
-                 </property>
-                 <property name="text">
-                  <string>This login allows you to use auto port forwarding function. It serves no other purpose for now. If you create a new account, this login only works after you do a bnet login through the game first.</string>
-                 </property>
-                 <property name="wordWrap">
-                  <bool>true</bool>
-                 </property>
-                </widget>
-               </item>
-               <item>
-                <spacer name="verticalSpacer_pf">
-                 <property name="orientation">
-                  <enum>Qt::Orientation::Vertical</enum>
-                 </property>
-                 <property name="sizeHint" stdset="0">
-                  <size>
-                   <width>20</width>
-                   <height>40</height>
-                  </size>
-                 </property>
-                </spacer>
-               </item>
-              </layout>
-             </widget>
-            </item>
            </layout>
           </item>
          </layout>
@@ -1563,157 +1699,131 @@ or manually host your games.</string>
          <attribute name="title">
           <string> DOTA </string>
          </attribute>
-         <layout class="QVBoxLayout" name="verticalLayout_13">
-          <item>
-           <layout class="QHBoxLayout" name="horizontalLayout_11">
-            <property name="sizeConstraint">
-             <enum>QLayout::SizeConstraint::SetNoConstraint</enum>
-            </property>
-            <property name="bottomMargin">
-             <number>10</number>
-            </property>
-            <item>
-             <widget class="QGroupBox" name="groupBox_DotAOptions">
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="minimumSize">
-               <size>
-                <width>350</width>
-                <height>60</height>
-               </size>
-              </property>
-              <property name="maximumSize">
-               <size>
-                <width>350</width>
-                <height>16777215</height>
-               </size>
-              </property>
-              <property name="title">
-               <string>DotA Config File</string>
-              </property>
-              <widget class="QWidget" name="horizontalLayoutWidget">
-               <property name="geometry">
-                <rect>
-                 <x>0</x>
-                 <y>19</y>
-                 <width>163</width>
-                 <height>25</height>
-                </rect>
+         <widget class="QWidget" name="layoutWidget">
+          <property name="geometry">
+           <rect>
+            <x>6</x>
+            <y>6</y>
+            <width>202</width>
+            <height>139</height>
+           </rect>
+          </property>
+          <layout class="QVBoxLayout" name="verticalLayout_3">
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_11">
+             <property name="sizeConstraint">
+              <enum>QLayout::SizeConstraint::SetNoConstraint</enum>
+             </property>
+             <property name="bottomMargin">
+              <number>10</number>
+             </property>
+             <item>
+              <spacer name="horizontalSpacer_4">
+               <property name="orientation">
+                <enum>Qt::Orientation::Horizontal</enum>
                </property>
-               <layout class="QHBoxLayout" name="horizontalLayout_10">
-                <property name="spacing">
-                 <number>5</number>
-                </property>
-                <property name="leftMargin">
-                 <number>5</number>
-                </property>
-                <item>
-                 <widget class="QPushButton" name="pushButton_DotaConfig">
-                  <property name="sizePolicy">
-                   <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
-                    <horstretch>0</horstretch>
-                    <verstretch>0</verstretch>
-                   </sizepolicy>
-                  </property>
-                  <property name="text">
-                   <string>Edit DotA Config Manually</string>
-                  </property>
-                 </widget>
-                </item>
-               </layout>
-              </widget>
-              <widget class="QLabel" name="label_7">
-               <property name="geometry">
-                <rect>
-                 <x>170</x>
-                 <y>20</y>
-                 <width>171</width>
-                 <height>31</height>
-                </rect>
+               <property name="sizeType">
+                <enum>QSizePolicy::Policy::Expanding</enum>
+               </property>
+               <property name="sizeHint" stdset="0">
+                <size>
+                 <width>40</width>
+                 <height>20</height>
+                </size>
+               </property>
+              </spacer>
+             </item>
+             <item>
+              <widget class="QLabel" name="label_8">
+               <property name="sizePolicy">
+                <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                 <horstretch>0</horstretch>
+                 <verstretch>0</verstretch>
+                </sizepolicy>
                </property>
                <property name="text">
-                <string>Reload the tab to see checkboxes reflect your manual changes</string>
+                <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a href=&quot;http://d1stats.ru/&quot;&gt;&lt;span style=&quot; text-decoration: underline; color:#85c3e5;&quot;&gt;Official DotA Map Website&lt;/span&gt;&lt;/a&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                </property>
-               <property name="wordWrap">
+               <property name="openExternalLinks">
                 <bool>true</bool>
                </property>
               </widget>
-             </widget>
-            </item>
-            <item>
-             <spacer name="horizontalSpacer_4">
-              <property name="orientation">
-               <enum>Qt::Orientation::Horizontal</enum>
-              </property>
-              <property name="sizeType">
-               <enum>QSizePolicy::Policy::Expanding</enum>
-              </property>
-              <property name="sizeHint" stdset="0">
-               <size>
-                <width>40</width>
-                <height>20</height>
-               </size>
-              </property>
-             </spacer>
-            </item>
-            <item>
-             <widget class="QLabel" name="label_8">
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="text">
-               <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;a href=&quot;http://d1stats.ru/&quot;&gt;&lt;span style=&quot; text-decoration: underline; color:#85c3e5;&quot;&gt;Official DotA Map Website&lt;/span&gt;&lt;/a&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-              </property>
-              <property name="openExternalLinks">
-               <bool>true</bool>
-              </property>
-             </widget>
-            </item>
-           </layout>
-          </item>
-          <item>
-           <widget class="QGroupBox" name="groupBox_2">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Maximum" vsizetype="Maximum">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="title">
-             <string>Game Options</string>
-            </property>
-            <layout class="QVBoxLayout" name="verticalLayout_12">
+             </item>
              <item>
-              <widget class="QCheckBox" name="checkBox_dota_GAMEOPTIONS_WideScreen">
-               <property name="text">
-                <string>True Widescreen</string>
+              <spacer name="horizontalSpacer">
+               <property name="orientation">
+                <enum>Qt::Orientation::Horizontal</enum>
                </property>
-              </widget>
+               <property name="sizeHint" stdset="0">
+                <size>
+                 <width>40</width>
+                 <height>20</height>
+                </size>
+               </property>
+              </spacer>
              </item>
             </layout>
-           </widget>
-          </item>
-          <item>
-           <spacer name="verticalSpacer">
-            <property name="orientation">
-             <enum>Qt::Orientation::Vertical</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>20</width>
-              <height>40</height>
-             </size>
-            </property>
-           </spacer>
-          </item>
-         </layout>
+           </item>
+           <item>
+            <widget class="QPushButton" name="pushButton_DownloadLatest">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+             <property name="minimumSize">
+              <size>
+               <width>200</width>
+               <height>0</height>
+              </size>
+             </property>
+             <property name="text">
+              <string>Download latest map</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="pushButton_DotaConfig">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+             <property name="minimumSize">
+              <size>
+               <width>200</width>
+               <height>0</height>
+              </size>
+             </property>
+             <property name="text">
+              <string>Open DotA Config in editor</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QCheckBox" name="checkBox_dota_GAMEOPTIONS_WideScreen">
+             <property name="text">
+              <string>True Widescreen</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <spacer name="verticalSpacer">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>40</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
         </widget>
         <widget class="QWidget" name="tabNews">
          <property name="enabled">
@@ -1884,7 +1994,7 @@ or manually host your games.</string>
            <enum>QFrame::Shape::NoFrame</enum>
           </property>
           <property name="text">
-           <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Eurobattle.net Client version 1.7 (September 2026), developed by cen, additional contributions by deer&lt;/p&gt;&lt;p&gt;&lt;br/&gt;We are searching for Qt/C++ developers to further expand this client. This client is licensed under BSD 2-clause open source license.&lt;/p&gt;&lt;p&gt;Repository at &lt;a href=&quot;https://github.com/cen1/xpam-client&quot;&gt;&lt;span style=&quot; text-decoration: underline; color:#85c3e5;&quot;&gt;https://github.com/cen1/xpam-client&lt;/span&gt;&lt;/a&gt;&lt;br/&gt;&lt;/p&gt;&lt;p&gt;Special thanks to:&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;IStealSkills&lt;/span&gt; - help with design&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;Stefos007&lt;/span&gt; - original GProxy expansion&lt;/p&gt;&lt;p&gt;BNETtdocs, StormLib, PvPGN, GHost and HiveWorkshop projects.&lt;/p&gt;&lt;p&gt;D1stats for DotA development.&lt;/p&gt;&lt;p&gt;MyMGN for exchage of technical solutions and support.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+           <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Eurobattle.net Client version 1.7 (September 2026), developed by cen, additional contributions by deer&lt;/p&gt;&lt;p&gt;Repository at &lt;a href=&quot;https://github.com/cen1/xpam-client&quot;&gt;&lt;span style=&quot; text-decoration: underline; color:#85c3e5;&quot;&gt;https://github.com/cen1/xpam-client&lt;/span&gt;&lt;/a&gt;&lt;br/&gt;&lt;/p&gt;&lt;p&gt;Special thanks to:&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;IStealSkills&lt;/span&gt; - help with design&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;Stefos007&lt;/span&gt; - original GProxy expansion&lt;/p&gt;&lt;p&gt;BNETtdocs, StormLib, PvPGN, GHost and HiveWorkshop projects.&lt;/p&gt;&lt;p&gt;D1stats for DotA development.&lt;/p&gt;&lt;p&gt;MyMGN for exchage of technical solutions and support.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
           </property>
           <property name="alignment">
            <set>Qt::AlignmentFlag::AlignLeading|Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>

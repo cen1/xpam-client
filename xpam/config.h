@@ -61,15 +61,14 @@ public:
     QString APPDATA_BNET_DOWNLOADS;
     QString SYSTEM;
     QString GPROXY_SERVER;
-    QString PLINK;
-    QString SOCKS;
-    QString SOCKS_CFG;
     bool ASK_FOR_W3_FAST_UPDATE;
     bool HAS_QUICK_PATCH;
     bool IS_PORTABLE;
 
     QVector<QString> XPAM_OPTIONS;
     QVector<QString> W3_OPTIONS;
+    //Subset of W3_OPTIONS which select a display mode; only one can be active at a time
+    QVector<QString> W3_DISPLAY_OPTIONS;
     QVector<QString> GPROXY_OPTIONS;
 
     QUrl json1;

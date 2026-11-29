@@ -46,11 +46,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "QObjectList"
 #include "QFileDialog"
 #include "QTimer"
+#include <QFileSystemWatcher>
 #include "QSizePolicy"
 #include "QJsonDocument"
 #include "QJsonArray"
 #include "bnethash.h"
 #include "rest.h"
+#include "livegames.h"
 #include "QUrl"
 
 #ifndef WINUTILS_H
@@ -76,12 +78,20 @@ static QString w3KeyForPostfix(const QString &pf) {
     return config->W3_KEY_129;
 }
 
+//Inverse of w3KeyForPostfix
+static QString postfixForW3Key(const QString &key) {
+    if (key == config->W3_KEY_126) return "126";
+    if (key == config->W3_KEY_128) return "128";
+    return "129";
+}
+
+
 MainWindow::MainWindow(QWidget *parent) :
     QMainWindow(parent),
     ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
-    ui->tabWidget->setCurrentIndex(0);
+    ui->tabWidget->setCurrentWidget(ui->tabLauncher);
 
     isStartupUpdate=true;
     ismax=false;    
@@ -106,8 +116,6 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(ui->checkBox_sound_10, SIGNAL(clicked(bool)), this, SLOT(handleCheckBoxGProxy(bool)));
     connect(ui->checkBox_sound_11, SIGNAL(clicked(bool)), this, SLOT(handleCheckBoxGProxy(bool)));
     connect(ui->checkBox_sound_12, SIGNAL(clicked(bool)), this, SLOT(handleCheckBoxGProxy(bool)));
-    connect(ui->checkBox_pfEnable_128, SIGNAL(clicked(bool)), this, SLOT(handleCheckBoxGProxy(bool)));
-    connect(ui->checkBox_pfEnable_129, SIGNAL(clicked(bool)), this, SLOT(handleCheckBoxGProxy(bool)));
 
     connect(ui->spinBox_autojoin_delay, SIGNAL(valueChanged(int)), this, SLOT(handleSpinBoxGProxy(int)));
     connect(ui->spinBox_autojoin_gndelay, SIGNAL(valueChanged(int)), this, SLOT(handleSpinBoxGProxy(int)));
@@ -116,23 +124,31 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(ui->checkBox_windowed_128, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
     connect(ui->checkBox_opengl_128, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
     connect(ui->checkBox_fullscreen_128, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
+    connect(ui->checkBox_borderless_128, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
     connect(ui->checkBox_gproxy_128, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
-    connect(ui->checkBox_pfEnable_128, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
 
     // W3 options (1.29)
     connect(ui->checkBox_windowed_129, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
     connect(ui->checkBox_opengl_129, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
     connect(ui->checkBox_fullscreen_129, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
+    connect(ui->checkBox_borderless_129, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
     connect(ui->checkBox_gproxy_129, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
-    connect(ui->checkBox_pfEnable_129, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
 
     connect(ui->checkBox_windowed_126, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
     connect(ui->checkBox_opengl_126, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
     connect(ui->checkBox_gproxy_126, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
+    connect(ui->checkBox_truewidescreen_126, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxClient(bool)));
+    //toggled rather than clicked, so the menu choice also follows startup loading and reverts
+    connect(ui->checkBox_truewidescreen_126, SIGNAL(toggled(bool)), ui->widget_truewidescreen_menus_126, SLOT(setVisible(bool)));
+    connect(ui->radioButton_tws_menus_stretched_126, SIGNAL(clicked(bool)), this, SLOT(handleTrueWidescreenMenus()));
+    connect(ui->radioButton_tws_menus_wide_126, SIGNAL(clicked(bool)), this, SLOT(handleTrueWidescreenMenus()));
     connect(ui->checkBox_w3l_126_lobby, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxW3l(bool)));
 
     //DotA Options
     connect(ui->checkBox_dota_GAMEOPTIONS_WideScreen, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxDota(bool)));
+
+    //Live games tab
+    new LiveGames(config, ui, this);
 
     // XPAM options
     connect(ui->checkBox_updates, SIGNAL(clicked(bool)), this, SLOT(handleCheckboxXpam(bool)));
@@ -143,11 +159,29 @@ MainWindow::MainWindow(QWidget *parent) :
     // Load W3 options
     this->initClientOptions();
 
+    //W3TrueWidescreen menu layout, see handleTrueWidescreenMenus
+    {
+        QSettings settings(config->XPAM_CONFIG_PATH, QSettings::IniFormat);
+        bool wide = settings.value(config->W3_KEY_126 + "/truewidescreen_menulayout", "0").toString() == "3";
+        ui->radioButton_tws_menus_wide_126->setChecked(wide);
+        ui->radioButton_tws_menus_stretched_126->setChecked(!wide);
+        ui->widget_truewidescreen_menus_126->setVisible(ui->checkBox_truewidescreen_126->isChecked());
+    }
+
+    //The ini files behind these checkboxes can also be changed from outside the client, with
+    //the "Open DotA Config in editor" button or any text editor, so watch them rather than
+    //only reading on tab change.
+    configWatcher = new QFileSystemWatcher(this);
+    connect(configWatcher, SIGNAL(fileChanged(QString)), this, SLOT(configFileChanged(QString)));
+    watchConfigFile(config->DOTA_CONFIG_PATH);
+
     // Initiate GProxy options
     this->initGproxyOptions();
 
+#ifdef XPAM_ACCOUNT_LOGIN
     // Authenticate
     this->initLogin();
+#endif
 
     // Clear the update log on every startup
     QFile log(config->EUROPATH+"/xpam.log");
@@ -193,28 +227,16 @@ MainWindow::MainWindow(QWidget *parent) :
     Logger::log("sanity checks", config);;
     W3::sanityCheck(config);
 
+    //Enforce the stored W3TrueWidescreen preference in case an update re-added the .mix
+    applyTrueWidescreen(ui->checkBox_truewidescreen_126->isChecked(), false);
+
     //Prefill map update info
     Logger::log("map updates", config);
     if (updatesEnabled) {
         Logger::log("Prefilling map update info", config);
         DlResponse jsonResponse = Updater::getUpdateJson(config);
         if (jsonResponse.getSuccess()) {
-            QByteArray jsonba = jsonResponse.getData();
-            QJsonDocument json = QJsonDocument::fromJson(jsonba);
-            QJsonObject obj=json.object();
-            QStringList keys = obj.keys();
-
-            if (keys.contains("maps")) {
-                Logger::log("Mandatory maps found on remote", config);
-                QJsonValue value = obj.value("maps");
-                QJsonArray maps = value.toArray();
-
-                foreach (const QJsonValue & value, maps) {
-                    QJsonObject obj = value.toObject();
-                    UPDATE_MAPS.append(obj);
-                    Logger::log("Added remote map entry "+obj.value("name").toString(), config);
-                }
-            }
+            loadMapEntries(jsonResponse.getData());
         }
         else {
             Logger::log("Failed to fetch map metadata", config);
@@ -294,7 +316,7 @@ bool MainWindow::checkModeAvailability(QString modeKey, bool shouldWarnUser) {
         mb.exec();
 
         // Go to W3 tab and focus the relevant version's path button
-        ui->tabWidget->setCurrentIndex(2);
+        ui->tabWidget->setCurrentWidget(ui->tabW3);
         if (modeKey == config->W3_KEY_126) {
             ui->tabWidgetWarcraft->setCurrentWidget(ui->tabW3_126);
             ui->pushButton_war126Path->setFocus();
@@ -338,12 +360,7 @@ void MainWindow::on_pushButton126_clicked()
 void MainWindow::on_pushButton128_clicked()
 {
     if (changeActiveMode(config->W3_KEY_128, true)) {
-        if (ui->checkBox_pfEnable_128->isChecked()) {
-            //Auto port forward: game connects directly to Eurobattle.net, GProxy forwards behind the scenes
-            Registry::setGateways();
-            startW3AndGproxy(true);
-        }
-        else if (ui->checkBox_gproxy_128->isChecked()) {
+        if (ui->checkBox_gproxy_128->isChecked()) {
             //Regular GProxy relay: game connects to the local GProxy instance
             Registry::setGproxyGateways();
             startW3AndGproxy();
@@ -361,12 +378,7 @@ void MainWindow::on_pushButton129_clicked()
 {
     if (changeActiveMode(config->W3_KEY_129, true)) {
         Registry::writeRealmsIni(config->W3PATH_129, config->GPROXY_SERVER);
-        if (ui->checkBox_pfEnable_129->isChecked()) {
-            //Auto port forward: game connects directly to Eurobattle.net, GProxy forwards behind the scenes
-            Registry::setBnetGatewayIndex(4);
-            startW3AndGproxy(true);
-        }
-        else if (ui->checkBox_gproxy_129->isChecked()) {
+        if (ui->checkBox_gproxy_129->isChecked()) {
             //Regular GProxy relay: game connects to the local GProxy instance
             Registry::setBnetGatewayIndex(5);
             startW3AndGproxy();
@@ -378,28 +390,7 @@ void MainWindow::on_pushButton129_clicked()
     }
 }
 
-void MainWindow::startW3AndGproxy(bool ft) {
-
-    if (ft) qDebug() << "ft enabled";
-
-    //Ft and no login
-    if (ft && ui->label_online->isHidden()) {
-        QMessageBox mb(QMessageBox::Critical, "Login first",
-           "In order to use auto port forwarding functionality you must login first.",
-           QMessageBox::Ok);
-         mb.exec();
-         return;
-    }
-
-    //Ft and no config
-    QSettings settings(config->GPROXY_CONFIG_PATH, QSettings::IniFormat);
-    if (ft && (settings.value("pf_username", "")=="" || settings.value("pf_secret", "")=="")) {
-        QMessageBox mb(QMessageBox::Critical, "Relog",
-           "Please login again on the dashboard.",
-           QMessageBox::Ok);
-         mb.exec();
-         return;
-    }
+void MainWindow::startW3AndGproxy() {
 
     qDebug("Starting W3 and GProxy ");
 
@@ -447,7 +438,7 @@ void MainWindow::startW3AndGproxy(bool ft) {
     //Set gproxy gateway as default. Only needed here for 1.26 (DotA gateway calls
     //startW3AndGproxy directly). 1.28 sets it in on_pushButton128_clicked, 1.29 uses
     //realms.ini written in on_pushButton129_clicked.
-    if (!ft && config->ACTIVE_MODE_KEY == config->W3_KEY_126) {
+    if (config->ACTIVE_MODE_KEY == config->W3_KEY_126) {
         Registry::setGproxyGateways();
     }
 
@@ -457,12 +448,12 @@ void MainWindow::startW3AndGproxy(bool ft) {
     status("Launching GProxy...");
     ui->labelGproxyout->setText("Working directory: "+gpdir);
 
-    // gproxy.exe restricted "server.eurobattle.net" "war3.exe" "D:\local_games\Warcraft III 1.26" "plink_value" "filetime_value"
-    gproxy=new GProxy(gpdir, gpexe, gpmode, config->GPROXY_SERVER, w3Exename, w3Path, config->PLINK, ft);
+    // gproxy.exe restricted "server.eurobattle.net" "war3.exe" "D:\local_games\Warcraft III 1.26"
+    gproxy=new GProxy(gpdir, gpexe, gpmode, config->GPROXY_SERVER, w3Exename, w3Path);
     gpt=new QThread();
 
     QObject::connect(gpt, SIGNAL(started()), gproxy, SLOT(readStdout()));
-    QObject::connect(gproxy, SIGNAL(gproxyReady(QString, bool)), this, SLOT(gproxyReady(QString, bool)));
+    QObject::connect(gproxy, SIGNAL(gproxyReady(QString)), this, SLOT(gproxyReady(QString)));
     QObject::connect(gproxy, SIGNAL(gproxyExiting(bool)), this, SLOT(gproxyExiting(bool)));
     QObject::connect(gproxy, SIGNAL(sendLine(QString)), this, SLOT(receiveLine(QString)), Qt::QueuedConnection);
     QObject::connect(this, SIGNAL(terminateCurrentGproxyInstance()), gproxy, SLOT(kill()));
@@ -475,9 +466,7 @@ void MainWindow::startW3AndGproxy(bool ft) {
     gpt->start();
 }
 
-void MainWindow::runW3(bool ft) {
-
-    if (ft) qDebug() << "ft enabled";
+void MainWindow::runW3() {
 
     //Again, hard WINAPI check
     if (Util::isRunning("war3.exe") || Util::isRunning("Warcraft III.exe")) {
@@ -499,28 +488,23 @@ void MainWindow::runW3(bool ft) {
     status("Launching Warcraft III...");
 
     QStringList list;
-    if (config->ACTIVE_MODE_KEY == config->W3_KEY_126) {
-        if (ui->checkBox_windowed_126->isChecked()) list << "-windowed";
-        if (ui->checkBox_opengl_126->isChecked()) list << "-opengl";
-    } else {
-        QString pf = (config->ACTIVE_MODE_KEY == config->W3_KEY_128) ? "128" : "129";
-        QCheckBox *cbWindowed = findChild<QCheckBox *>("checkBox_windowed_" + pf);
-        QCheckBox *cbFullscreen = findChild<QCheckBox *>("checkBox_fullscreen_" + pf);
-        QCheckBox *cbOpengl = findChild<QCheckBox *>("checkBox_opengl_" + pf);
-        if (cbWindowed && cbWindowed->isChecked()) list << "-windowed";
-        if (cbFullscreen && cbFullscreen->isChecked()) list << "-nativefullscr";
-        if (cbOpengl && cbOpengl->isChecked()) list << "-opengl";
-    }
+    QString pf = postfixForW3Key(config->ACTIVE_MODE_KEY);
+    QCheckBox *cbWindowed = findChild<QCheckBox *>("checkBox_windowed_" + pf);
+    QCheckBox *cbFullscreen = findChild<QCheckBox *>("checkBox_fullscreen_" + pf);
+    QCheckBox *cbOpengl = findChild<QCheckBox *>("checkBox_opengl_" + pf);
+    //Display modes are exclusive, so at most one of them contributes arguments here.
+    //Borderless passes nothing on purpose: windowed fullscreen is W3's own default
+    //since 1.28 and no argument selects it explicitly before 1.31 (-windowmode).
+    if (cbWindowed && cbWindowed->isChecked()) list << "-windowed";
+    if (cbFullscreen && cbFullscreen->isChecked()) list << "-nativefullscr";
+    if (cbOpengl && cbOpengl->isChecked()) list << "-opengl";
 
-    w3=new W3(w3dir, w3exe, list, config, ft);
+    w3=new W3(w3dir, w3exe, list, config);
     w3t=new QThread();
     w3->moveToThread(w3t);
 
     QObject::connect(w3t, SIGNAL(started()), w3, SLOT(startW3()));
     QObject::connect(w3, SIGNAL(w3Exited()), this, SLOT(w3Exited()));
-    if (ft) {
-        QObject::connect(w3, SIGNAL(log(QString)), this, SLOT(receiveLineW3(QString)));
-    }
 
     QObject::connect(w3, SIGNAL(w3Exited()), w3t, SLOT(quit()));
     QObject::connect(w3, SIGNAL(w3Exited()), w3, SLOT(deleteLater()));
@@ -530,11 +514,11 @@ void MainWindow::runW3(bool ft) {
 }
 
 //Start w3 when gproxy emits READY state
-void MainWindow::gproxyReady(QString w3Exename, bool ft) {
+void MainWindow::gproxyReady(QString w3Exename) {
     ui->labelGproxyout->setText("EMITTED");
     Logger::log("GProxy is ready", config);
 
-    runW3(ft);
+    runW3();
 
     ui->preloaderLabel1->movie()->stop();
 }
@@ -604,11 +588,6 @@ void MainWindow::receiveLine(QString line)
     }
 }
 
-void MainWindow::receiveLineW3(QString line)
-{
-    Logger::log(line, config);
-}
-
 void MainWindow::w3Exited() {
     status("W3 closed");
 }
@@ -675,7 +654,7 @@ void MainWindow::checkUpdates(){
     //disable beta button or all kind of hell will ensue
     ui->pushButtonBU->setDisabled(true);
 
-    ui->tabWidget->setCurrentIndex(5);
+    ui->tabWidget->setCurrentWidget(ui->tabUpdate);
     lockTabs(ui->tabWidget->currentIndex());
 
     updater=new Updater(config, 0);
@@ -730,6 +709,77 @@ void MainWindow::on_pushButtonBU_clicked()
     upt->start();
 }
 
+//Fills UPDATE_MAPS from the "maps" array of the update json, replacing whatever was there
+//and rewinding the iterator. Returns the number of entries found.
+int MainWindow::loadMapEntries(const QByteArray &jsonba) {
+    UPDATE_MAPS.clear();
+    this->lastCheckedMap=0;
+
+    QJsonObject obj = QJsonDocument::fromJson(jsonba).object();
+    if (!obj.keys().contains("maps")) return 0;
+
+    Logger::log("Mandatory maps found on remote", config);
+    foreach (const QJsonValue & value, obj.value("maps").toArray()) {
+        QJsonObject mapEntry = value.toObject();
+        UPDATE_MAPS.append(mapEntry);
+        Logger::log("Added remote map entry "+mapEntry.value("name").toString(), config);
+    }
+    return UPDATE_MAPS.size();
+}
+
+//Works out where a map entry from the update json belongs and whether it is already there.
+//Returns false when the entry does not apply to this machine, because the W3 version it
+//targets is not installed or has no map folder. Otherwise fullPath is where the map itself
+//goes and complete says whether it and all of its additional files are on disk.
+bool MainWindow::resolveMapEntry(const QJsonObject &mapEntry, QString &fullPath, bool &complete) {
+    QString mapName = mapEntry.value("name").toString();
+    bool is126 = (mapEntry.value("targetPath").toString() == "W3PATH_126");
+
+    // Modern versions (1.28/1.29) store maps in the shared Documents folder.
+    QString dlPath;
+    if (is126) {
+        if (config->W3PATH_126=="" || !QDir(config->MAPPATH_126DL).exists()) return false;
+        dlPath = config->MAPPATH_126DL;
+    }
+    else {
+        bool anyModernInstalled = (config->W3PATH_128 != "" || config->W3PATH_129 != "");
+        if (!anyModernInstalled || !QDir(config->DOCMAPPATHDL).exists()) return false;
+        dlPath = config->DOCMAPPATHDL;
+    }
+
+    fullPath = dlPath+"/"+mapName;
+
+    // Check main map file
+    if (!QFile(fullPath).exists()) {
+        Logger::log("Main map missing: " + mapName, config);
+        complete = false;
+        return true;
+    }
+
+    // Check additional files
+    if (mapEntry.contains("additional_files") && mapEntry.value("additional_files").isArray()) {
+        QJsonArray additionalFiles = mapEntry.value("additional_files").toArray();
+        for (const QJsonValue& fileEntry : additionalFiles) {
+            if (!fileEntry.isObject()) continue; //malformed..
+
+            QJsonObject fileObj = fileEntry.toObject();
+            QString extraFileName = fileObj.value("name").toString();
+            QString extraPathKey = fileObj.value("path").toString();
+            QString extraPath = config->getPathFromKey(extraPathKey);
+
+            QFile extraFile(extraPath + "/" + extraFileName);
+            if (!extraFile.exists()) {
+                Logger::log("Additional file missing: " + extraFileName, config);
+                complete = false;
+                return true;
+            }
+        }
+    }
+
+    complete = true;
+    return true;
+}
+
 //Iterates over map vector and downloads missing maps. Returns false when no updates exist.
 int MainWindow::checkMapUpdates() {
 
@@ -738,59 +788,17 @@ int MainWindow::checkMapUpdates() {
         QJsonObject mapEntry = this->UPDATE_MAPS.at(this->lastCheckedMap);
 
         QString mapName = mapEntry.value("name").toString();
-        QString targetPathKey = mapEntry.value("targetPath").toString();
-        bool is126 = (targetPathKey == "W3PATH_126");
-
-        // Modern versions (1.28/1.29) store maps in the shared Documents folder.
-        QString dlPath;
-        if (is126) {
-            // If dl path does not exist, skip
-            if (config->W3PATH_126=="" || !QDir(config->MAPPATH_126DL).exists()) {
-                Logger::log("Map path does not exist, ignoring map download.", config);
-                return 0;
-            }
-            dlPath = config->MAPPATH_126DL;
-        }
-        else {
-            bool anyModernInstalled = (config->W3PATH_128 != "" || config->W3PATH_129 != "");
-            if (!anyModernInstalled || !QDir(config->DOCMAPPATHDL).exists()) {
-                Logger::log("Map path does not exist, ignoring map download.", config);
-                return 0;
-            }
-            dlPath = config->DOCMAPPATHDL;
-        }
 
         Logger::log("Checking if map exist: "+mapName, config);
 
-        // Check main map file
-        bool needsDownload = false;
-        QFile map(dlPath+"/"+mapName);
-        if (!map.exists()) {
-            needsDownload = true;
-            Logger::log("Main map missing: " + mapName, config);
+        QString fullPath;
+        bool complete = false;
+        if (!resolveMapEntry(mapEntry, fullPath, complete)) {
+            Logger::log("Map path does not exist, ignoring map download.", config);
+            return 0;
         }
 
-        // Check additional files
-        if (!needsDownload && mapEntry.contains("additional_files") && mapEntry.value("additional_files").isArray()) {
-            QJsonArray additionalFiles = mapEntry.value("additional_files").toArray();
-            for (const QJsonValue& fileEntry : additionalFiles) {
-                if (!fileEntry.isObject()) continue; //malformed..
-
-                QJsonObject fileObj = fileEntry.toObject();
-                QString extraFileName = fileObj.value("name").toString();
-                QString extraPathKey = fileObj.value("path").toString();
-                QString extraPath = config->getPathFromKey(extraPathKey);
-
-                QFile extraFile(extraPath + "/" + extraFileName);
-                if (!extraFile.exists()) {
-                    Logger::log("Additional file missing: " + extraFileName, config);
-                    needsDownload = true;
-                    break;
-                }
-            }
-        }
-
-        if (!needsDownload) {
+        if (complete) {
             Logger::log(mapName + " and all additional files exist.", config);
             this->lastCheckedMap++;
             return checkMapUpdates(); // recursive call to continue
@@ -923,6 +931,11 @@ void MainWindow::updateFinished(bool restartNeeded, bool ok, bool isUpToDate, bo
     updateInProgress=false;
     bool enableButtons=true;
 
+    //An update may have dropped W3TrueWidescreen.mix into the 1.26 folder, which is the
+    //loaded name. Park it again right away if the option is off, rather than leaving the
+    //mod live until the next client start.
+    applyTrueWidescreen(ui->checkBox_truewidescreen_126->isChecked(), false);
+
     ui->textBrowserUpdate->append("Updater finished");
     if (isStartupUpdate) hideSplashScreen();
 
@@ -942,7 +955,7 @@ void MainWindow::updateFinished(bool restartNeeded, bool ok, bool isUpToDate, bo
             }
         }
         else {
-            ui->tabWidget->setCurrentIndex(0);
+            ui->tabWidget->setCurrentWidget(ui->tabLauncher);
             if (checkW3Updates()) {
                 enableButtons=false;
             }
@@ -950,7 +963,7 @@ void MainWindow::updateFinished(bool restartNeeded, bool ok, bool isUpToDate, bo
                 //Return 0 means no updates are needed (anymore), go to initial tab
                 int mapret = checkMapUpdates();
                 if (mapret==0) {
-                    ui->tabWidget->setCurrentIndex(0);
+                    ui->tabWidget->setCurrentWidget(ui->tabLauncher);
                     postUpdate();
                 }
                 else if (mapret==1) {
@@ -982,7 +995,7 @@ void MainWindow::updateFinished(bool restartNeeded, bool ok, bool isUpToDate, bo
     else if (type==4 && ok) {
         Logger::log("Map download successful", config);
         if (checkMapUpdates()==0) {
-            ui->tabWidget->setCurrentIndex(0);
+            ui->tabWidget->setCurrentWidget(ui->tabLauncher);
             postUpdate();
         }
     }
@@ -1003,7 +1016,7 @@ void MainWindow::updateFinished(bool restartNeeded, bool ok, bool isUpToDate, bo
             //Map dl is always last step, bad design but it is what it is..
             int mapret = checkMapUpdates();
             if (mapret==0) {
-                ui->tabWidget->setCurrentIndex(0);
+                ui->tabWidget->setCurrentWidget(ui->tabLauncher);
             }
             else if (mapret==1) {
                 enableButtons=false;
@@ -1035,7 +1048,7 @@ void MainWindow::updateFinished(bool restartNeeded, bool ok, bool isUpToDate, bo
                     //Return 0 means no updates are needed (anymore), go to initial tab
                     int mapret = checkMapUpdates();
                     if (mapret==0) {
-                        ui->tabWidget->setCurrentIndex(0);
+                        ui->tabWidget->setCurrentWidget(ui->tabLauncher);
                     }
                     else if (mapret==1) {
                         enableButtons=false;
@@ -1125,39 +1138,115 @@ void MainWindow::handleCheckboxClient(bool checked)
     QString option = tokens[1];
     QString postfix = tokens[2];
     QString mode_key = w3KeyForPostfix(postfix);
-    if (mode_key != config->W3_KEY_126) {
-        // fullscreen/windowed and gproxy/pfEnable are mutually exclusive on modern versions
-        QCheckBox *cbFull = findChild<QCheckBox *>("checkBox_fullscreen_" + postfix);
-        QCheckBox *cbWin  = findChild<QCheckBox *>("checkBox_windowed_" + postfix);
-        QCheckBox *cbGp   = findChild<QCheckBox *>("checkBox_gproxy_" + postfix);
-        QCheckBox *cbPf   = findChild<QCheckBox *>("checkBox_pfEnable_" + postfix);
 
-        if (QObject::sender()==cbFull && cbWin && cbWin->isChecked()) {
-            cbWin->setChecked(false);
-            settings.setValue(mode_key + "/windowed", "0");
-        }
-        if (QObject::sender()==cbWin && cbFull && cbFull->isChecked()) {
-            cbFull->setChecked(false);
-            settings.setValue(mode_key + "/fullscreen", "0");
-        }
-        //Pf and gproxy exclusivity
-        if (QObject::sender()==cbPf && cbGp && cbGp->isChecked()) {
-            cbGp->setChecked(false);
-            settings.setValue(mode_key + "/gproxy", "0");
-        }
-        if (QObject::sender()==cbGp && cbPf && cbPf->isChecked()) {
-            cbPf->setChecked(false);
-            settings.setValue(mode_key + "/pfEnable", "0");
-        }
-    }
     if (mode_key!=config->W3_KEY_126 || option!="gproxy") {
         settings.setValue(mode_key + "/" + option, checked ? "1" : "0");
+    }
+
+    //Must run after the clicked option is stored, since it may overwrite it again
+    if (config->W3_DISPLAY_OPTIONS.contains(option)) {
+        normalizeDisplayMode(postfix, option, settings);
+    }
+
+    if (option=="truewidescreen") {
+        applyTrueWidescreen(checked, true);
     }
 
     //126 gateway always uses gproxy
     if (!ui->checkBox_gproxy_126->isChecked()) {
         ui->checkBox_gproxy_126->setChecked(true);
     }
+}
+
+//Keeps the display mode checkboxes of one version in a consistent state: exactly one
+//of them is checked. "preferred" is the option the user just clicked, which wins over
+//the others; pass an empty string to let W3_DISPLAY_OPTIONS priority decide instead.
+//Versions with no borderless checkbox (1.26) can legitimately end up with none checked.
+void MainWindow::normalizeDisplayMode(const QString &postfix, const QString &preferred, QSettings &settings) {
+    QString mode_key = w3KeyForPostfix(postfix);
+    QCheckBox *cbPreferred = preferred.isEmpty() ? 0
+        : findChild<QCheckBox *>("checkBox_" + preferred + "_" + postfix);
+    QString active = (cbPreferred && cbPreferred->isChecked()) ? preferred : QString();
+
+    foreach (const QString &option_name, config->W3_DISPLAY_OPTIONS) {
+        if (option_name == active) continue;
+        QCheckBox *cb = findChild<QCheckBox *>("checkBox_" + option_name + "_" + postfix);
+        if (cb == 0 || !cb->isChecked()) continue;
+        if (active.isEmpty()) {
+            active = option_name;
+            continue;
+        }
+        cb->setChecked(false);
+        settings.setValue(mode_key + "/" + option_name, "0");
+    }
+
+    //Borderless is W3's own default, so fall back to it rather than showing no mode
+    if (active.isEmpty()) {
+        QCheckBox *cb = findChild<QCheckBox *>("checkBox_borderless_" + postfix);
+        if (cb != 0) {
+            cb->setChecked(true);
+            settings.setValue(mode_key + "/borderless", "1");
+        }
+    }
+}
+
+//W3TrueWidescreen has no off switch of its own, so enabling and disabling it means renaming
+//its .mix in and out of the name Miles loads (see w3.cpp). The ini stays authoritative and the
+//folder is brought in line with it, so an update that drops the .mix back in gets undone here.
+//"interactive" tells a click apart from the startup pass, which must stay quiet because the
+//client never ships the mod and most folders will not have it.
+void MainWindow::applyTrueWidescreen(bool enabled, bool interactive) {
+    if (!W3::trueWidescreenInstalled(config)) {
+        if (interactive && enabled) {
+            Util::msgbox(W3::TWS_MIX+" was not found in the Warcraft III 1.26 folder. "
+                         "Put the mod there first, then enable this option.");
+            revertTrueWidescreen(false);
+        }
+        return;
+    }
+
+    //Renaming a .mix out from under a running game would be unkind
+    bool renaming = W3::trueWidescreenEnabled(config) != enabled;
+    if (renaming && (Util::isRunning("war3.exe") || Util::isRunning("Warcraft III.exe"))) {
+        if (interactive) {
+            Util::msgbox("Close Warcraft III before changing the W3TrueWidescreen option.");
+            revertTrueWidescreen(!enabled);
+        }
+        return;
+    }
+
+    //Always run, even with nothing to rename: it also re-asserts DotAOriginal, which an
+    //update shipping a fresh W3TrueWidescreen.ini would otherwise quietly reset
+    QString err;
+    if (W3::setTrueWidescreen(config, enabled, trueWidescreenMenuLayout(), err)) {
+        if (renaming) Logger::log("W3TrueWidescreen "+QString(enabled ? "enabled" : "disabled"), config);
+        return;
+    }
+
+    Logger::log("W3TrueWidescreen: "+err, config);
+    if (interactive) Util::msgbox("Could not change the W3TrueWidescreen option: "+err);
+    //Leave the checkbox showing what is in the folder, not what we failed to put there
+    revertTrueWidescreen(W3::trueWidescreenEnabled(config));
+}
+
+//The mod's MenuLayout value picked by the radio buttons under the checkbox
+int MainWindow::trueWidescreenMenuLayout() {
+    return ui->radioButton_tws_menus_wide_126->isChecked() ? 3 : 0;
+}
+
+//Stores the menu layout choice and writes it into the mod's ini right away. The mod only reads
+//its ini at game start, so a running game is left alone and picks it up on the next launch.
+void MainWindow::handleTrueWidescreenMenus() {
+    QSettings settings(config->XPAM_CONFIG_PATH, QSettings::IniFormat);
+    settings.setValue(config->W3_KEY_126 + "/truewidescreen_menulayout", QString::number(trueWidescreenMenuLayout()));
+    applyTrueWidescreen(ui->checkBox_truewidescreen_126->isChecked(), true);
+}
+
+//Puts the checkbox and its stored value back to "state" after a change that did not happen
+void MainWindow::revertTrueWidescreen(bool state) {
+    ui->checkBox_truewidescreen_126->setChecked(state);
+    QSettings settings(config->XPAM_CONFIG_PATH, QSettings::IniFormat);
+    settings.setValue(config->W3_KEY_126 + "/truewidescreen", state ? "1" : "0");
 }
 
 //Handle DotA options
@@ -1237,27 +1326,10 @@ void MainWindow::initClientOptions() {
         }
     }
 
-   //Can't have windowed and fullscreen at the same time; pf and gproxy are exclusive.
-   //Applies to the modern versions (1.28, 1.29).
-   const QStringList modernPostfixes = {"128", "129"};
-   foreach (const QString &postfix, modernPostfixes) {
-       QString mode_key = w3KeyForPostfix(postfix);
-       QCheckBox *cbFull = findChild<QCheckBox *>("checkBox_fullscreen_" + postfix);
-       QCheckBox *cbWin  = findChild<QCheckBox *>("checkBox_windowed_" + postfix);
-       QCheckBox *cbGp   = findChild<QCheckBox *>("checkBox_gproxy_" + postfix);
-       QCheckBox *cbPf   = findChild<QCheckBox *>("checkBox_pfEnable_" + postfix);
-
-       if (cbFull && cbWin && cbFull->isChecked() && cbWin->isChecked()) {
-           cbFull->setChecked(true);
-           cbWin->setChecked(false);
-           settings.setValue(mode_key + "/windowed", "0");
-       }
-       if (cbGp && cbGp->isChecked() && cbPf) {
-           cbPf->setChecked(false);
-       }
-       if (cbPf && cbPf->isChecked() && cbGp) {
-           cbGp->setChecked(false);
-       }
+   //Only one display mode can be active at a time. An ini file with several of them
+   //enabled (or none) gets resolved by W3_DISPLAY_OPTIONS priority.
+   foreach (const QString &postfix, checkbox_postfixes) {
+       normalizeDisplayMode(postfix, QString(), settings);
    }
 
    //126 gateway always uses gproxy
@@ -1434,7 +1506,7 @@ void MainWindow::diffW3Update(QString version) {
 
     ui->pushButtonBU->setEnabled(false);
 
-    ui->tabWidget->setCurrentIndex(5);
+    ui->tabWidget->setCurrentWidget(ui->tabUpdate);
     lockTabs(ui->tabWidget->currentIndex());
 
     updater=new Updater(config, 1, version);
@@ -1516,6 +1588,59 @@ void MainWindow::on_checkBoxUseGproxy126Toggled(bool checked) {
     ui->checkBox_gproxy_126->setChecked(true);
 }
 
+//The same procedure as the startup map check, on demand: re-read the update json, then let
+//checkMapUpdates fetch whatever is missing on the update tab. Unlike startup this runs even
+//with automatic updates switched off, since the user asked for it explicitly.
+void MainWindow::on_pushButton_DownloadLatest_clicked() {
+    if (updateInProgress || this->currentTorrentVersionDl!=0) {
+        Util::msgbox("An update is already running. Wait for it to finish and try again.");
+        return;
+    }
+
+    status("Checking for the latest map...");
+    DlResponse jsonResponse = Updater::getUpdateJson(config);
+    if (!jsonResponse.getSuccess()) {
+        Logger::log("Failed to fetch map metadata", config);
+        Logger::log(jsonResponse.getErrorMessage(), config);
+        Util::msgbox("Could not reach the update server:\n\n"+jsonResponse.getErrorMessage());
+        return;
+    }
+
+    if (loadMapEntries(jsonResponse.getData())==0) {
+        status("No maps are published");
+        Util::msgbox("The update server does not list any maps.");
+        return;
+    }
+
+    //Say what is already on disk rather than downloading it again
+    QStringList present;
+    bool applicable=false;
+    bool missing=false;
+    foreach (const QJsonObject &mapEntry, UPDATE_MAPS) {
+        QString fullPath;
+        bool complete=false;
+        if (!resolveMapEntry(mapEntry, fullPath, complete)) continue;
+        applicable=true;
+        if (complete) present << QDir::toNativeSeparators(fullPath);
+        else missing=true;
+    }
+
+    if (!applicable) {
+        status("No map folder to download into");
+        Util::msgbox("No Warcraft III installation with a map folder was found, "
+                     "so there is nowhere to put the map.");
+        return;
+    }
+    if (!missing) {
+        status("Maps are up to date");
+        Util::msgbox("The latest map is already downloaded:\n\n"+present.join("\n"));
+        return;
+    }
+
+    ui->tabWidget->setCurrentWidget(ui->tabUpdate);
+    checkMapUpdates();
+}
+
 void MainWindow::on_pushButton_DotaConfig_clicked() {
     QString cfg = config->DOTA_CONFIG_PATH;
     QFile f(cfg);
@@ -1530,6 +1655,11 @@ void MainWindow::on_pushButton_DotaConfig_clicked() {
     }
 }
 
+//Eurobattle.net account login, used by the removed auto port forwarding. Kept for reuse but
+//compiled out: its widgets (groupBox_pf with label_register, label_offline, label_online,
+//lineEdit_username, lineEdit_password, pushButton_login, pushButton_diff_account) are no longer
+//in mainwindow.ui. Put them back and define XPAM_ACCOUNT_LOGIN to bring it back.
+#ifdef XPAM_ACCOUNT_LOGIN
 void MainWindow::on_pushButton_login_clicked()
 {
     doLogin();
@@ -1570,6 +1700,7 @@ void MainWindow::on_pushButton_diff_account_clicked()
     ui->pushButton_login->show();
     ui->pushButton_diff_account->hide();
 }
+#endif
 
 /*void MainWindow::rewriteGproxyCfg(QString key, QString value) {
 
@@ -1607,6 +1738,7 @@ void MainWindow::on_pushButton_diff_account_clicked()
     }
 }*/
 
+#ifdef XPAM_ACCOUNT_LOGIN
 void MainWindow::on_lineEdit_username_returnPressed()
 {
     doLogin();
@@ -1657,6 +1789,7 @@ void MainWindow::doLogin() {
         mb.exec();
     }
 }
+#endif
 
 //Temporary things which need to be run due to insufficient updater capabilities
 void MainWindow::tmpPlumbing() {
@@ -1702,19 +1835,46 @@ void MainWindow::on_pushButtonClientConfig_clicked()
 
 void MainWindow::on_tabWidget_currentChanged(int index)
 {
-    if (index==2) {
+    if (ui->tabWidget->widget(index)==ui->tabW3) {
         //W3l config
         qDebug() << config->W3l_CONFIG_PATH_126;
         QSettings settingsW3l126(config->W3l_CONFIG_PATH_126, QSettings::IniFormat);
         bool lobby = settingsW3l126.value("DOTA/lobby_overlay_enabled", "false").toBool();
         ui->checkBox_w3l_126_lobby->setChecked(lobby);
     }
-    else if (index==3) {
+    else if (ui->tabWidget->widget(index)==ui->tabDota) {
         //DotA config
-        QSettings settingsDota(config->DOTA_CONFIG_PATH, QSettings::IniFormat);
-        bool goWideScreen = settingsDota.value("GAMEOPTIONS/WideScreen", "false").toBool();
-        ui->checkBox_dota_GAMEOPTIONS_WideScreen->setChecked(goWideScreen);
+        watchConfigFile(config->DOTA_CONFIG_PATH);
+        loadDotaOptions();
     }
+}
+
+//Reads the DotA options out of config.dota.ini. Safe to call at any time: setChecked does not
+//emit clicked(), so this never writes straight back through handleCheckboxDota.
+void MainWindow::loadDotaOptions() {
+    QSettings settingsDota(config->DOTA_CONFIG_PATH, QSettings::IniFormat);
+    bool goWideScreen = settingsDota.value("GAMEOPTIONS/WideScreen", "false").toBool();
+    ui->checkBox_dota_GAMEOPTIONS_WideScreen->setChecked(goWideScreen);
+}
+
+//Watches one ini file, if it exists and is not watched already
+void MainWindow::watchConfigFile(const QString &path) {
+    if (path.isEmpty() || !QFile::exists(path)) return;
+    if (configWatcher->files().contains(path)) return;
+    configWatcher->addPath(path);
+}
+
+void MainWindow::configFileChanged(QString path) {
+    UNREFERENCED_PARAMETER(path);
+    //Editors and QSettings alike save by replacing the file instead of editing it in place.
+    //That drops the path from the watcher and leaves it missing for a moment, so re-arm and
+    //re-read once the save has settled rather than reading a half written file.
+    QTimer::singleShot(250, this, SLOT(reloadWatchedConfigs()));
+}
+
+void MainWindow::reloadWatchedConfigs() {
+    watchConfigFile(config->DOTA_CONFIG_PATH);
+    loadDotaOptions();
 }
 
 void MainWindow::setupWebLinkProtoHandlers() {
@@ -1826,6 +1986,7 @@ void MainWindow::handleTorrentFile(QString path)
 
 void MainWindow::handleTorrentFinished(int code)
 {
+    Logger::log("tdl UI: received finished("+QString::number(code)+")", config);
     //Stale finish for a downloader that was already cleaned up
     if (tdl==nullptr || QObject::sender()!=tdl) return;
 
@@ -1843,6 +2004,7 @@ void MainWindow::handleTorrentFinished(int code)
             status("Download failed with error code "+QString::number(code));
         }
         resetW3DownloadUi();
+        Logger::log("tdl UI: download dialog reset", config);
         return;
     }
 

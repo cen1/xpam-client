@@ -101,6 +101,8 @@ void Updater::startUpdate() {
      * 7. Open instructions.txt and execute the commands
      * 8. COMMANDS
      *    MOVE <from> <to EUROPATH | W3PATH | W3PATH_126 | W3PATH_128 | W3PATH_129 | MAPPATH | MAPPATH_126> //always overwrite (W3PATH = active version's install)
+     *    <from> may end in .126/.128/.129/.w3 to disambiguate same-named bundle files;
+     *    the marker is stripped from the installed name for W3PATH* targets
      *    DELETE <filename> <location EUROPATH | W3PATH | MAPPATH>                //deletes a file
      *
      * 9. Cleanup %appdata$ after update
@@ -202,10 +204,19 @@ void Updater::startUpdate() {
     //This means that we have an update so it'd be nice to see the progress
     if (type==3) emit hideSplashScreen();
 
-    mirrors << real.value("mirror1").toString();
-    mirrors << real.value("mirror2").toString();
-    mirrors << real.value("mirror3").toString();
-    mirrors << real.value("mirror4").toString();
+    //Only the mirrors the json actually carries. A missing or empty key used to end up in
+    //the list as an empty url and was handed to the downloader like a real one, costing a
+    //retry and reporting a download error for a mirror that was never published.
+    foreach (const QString &key, QStringList({"mirror1", "mirror2", "mirror3", "mirror4"})) {
+        QString mirror = real.value(key).toString();
+        if (!mirror.isEmpty()) mirrors << mirror;
+    }
+
+    if (mirrors.isEmpty()) {
+        emit sendLine("No download mirrors are published for this patch. Aborting the update");
+        emit updateFinished(restartNeeded, false, false, false, type);
+        return;
+    }
 
     QString mirrorUrl = mirrors[mirrorno];
     if (type==2) {
@@ -332,16 +343,21 @@ bool Updater::instructions() {
 
             if (l[0]=="MOVE") {
 
+                //Files bound for a game folder may carry a variant marker in the bundle;
+                //they are read under the shipped name but installed under the plain one
+                QString dstFile = l.last().startsWith("W3PATH")
+                                  ? Util::stripVariantSuffix(midParam) : midParam;
+
                 //Skip cdkey files if they exist in destination
                 if (midParam=="roc.w3k" || midParam=="tft.w3k") {
-                    QFile cdkey(dstPath+"/"+midParam);
+                    QFile cdkey(dstPath+"/"+dstFile);
                     if (cdkey.exists()) {
                         continue;
                     }
                 }
 
                 QFile from(config->APPDATA+"\\"+midParam);
-                if (QFile::exists(dstPath+"\\"+midParam)) QFile::remove(dstPath+"\\"+midParam);
+                if (QFile::exists(dstPath+"\\"+dstFile)) QFile::remove(dstPath+"\\"+dstFile);
 
                 //check if destination folder exists
                 if(l.last()=="MAPPATH" || l.last()=="MAPPATH_126" || l.last()=="GPROXYPATH")
@@ -350,9 +366,9 @@ bool Updater::instructions() {
                         QDir().mkdir(dstPath);
                 }
 
-                emit sendLine("Moving to "+dstPath+"\\"+midParam);
-                if (!from.rename(dstPath+"\\"+midParam)) {
-                    emit sendLine("Could not move file "+from.fileName()+" to "+dstPath+"\\"+midParam+" -- "+from.errorString());
+                emit sendLine("Moving to "+dstPath+"\\"+dstFile);
+                if (!from.rename(dstPath+"\\"+dstFile)) {
+                    emit sendLine("Could not move file "+from.fileName()+" to "+dstPath+"\\"+dstFile+" -- "+from.errorString());
                     return false;
                 }
                 if (midParam=="newxpam.exe") restartNeeded=true;
@@ -499,7 +515,7 @@ void Updater::receiveFinishdl() {
 
     //Data is empty or hash mismatch
     if (!hashok) {
-        if (mirrorno==3) {
+        if (mirrorno >= (int)mirrors.size()-1) {
             emit sendLine("All mirrors failed. Aborting the update");
             emit updateFinished(restartNeeded, false, false, false, type);
             return;
@@ -816,8 +832,16 @@ int Updater::getRandomMirror() {
         emit sendLine("Mirrors tried so far: "+mirrorsTried);
     }
 
-    int high=3;
+    //bounded() is half open, so the range has to be the mirror count to reach the last one.
+    //With a fixed range of 3 the fourth mirror was never picked, and once all of the reachable
+    //ones had been tried the loop below had nothing left to find and spun forever.
+    int high=(int)this->mirrors.size();
     int low=0;
+    if (this->usedMirrors.size() >= this->mirrors.size()) {
+        emit sendLine("Every mirror has been tried already");
+        return high-1;
+    }
+
     int mirrorNo = QRandomGenerator::global()->bounded(low, high);
     while (this->usedMirrors.contains(mirrorNo)) {
         mirrorNo = QRandomGenerator::global()->bounded(low, high);

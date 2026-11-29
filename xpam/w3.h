@@ -36,22 +36,29 @@ class W3 : public QObject
     Q_OBJECT
 signals:
     void w3Exited();
-    void log(QString line);
 private:
     Config * config;
 public:
-    W3(QString w, QString e, QStringList a, Config * c, bool cFt);
+    W3(QString w, QString e, QStringList a, Config * c);
     ~W3();
 
     QString workdir;
     QString exedir;
     QStringList args;
-    bool ft;
 
     static void sanityCheck(Config * config);
 
+    //W3TrueWidescreen (1.26 only), see w3.cpp
+    static bool trueWidescreenInstalled(Config * config);
+    static bool trueWidescreenEnabled(Config * config);
+    //menuLayout is the mod's MenuLayout value, only written when enabling: 0 or 3
+    static bool setTrueWidescreen(Config * config, bool enable, int menuLayout, QString &err);
+
     static const  QString W3_126;
     static const QString W3_LATEST;
+    static const QString TWS_MIX;
+    static const QString TWS_MIX_OFF;
+    static const QString TWS_INI;
 public slots:
     void startW3();
 

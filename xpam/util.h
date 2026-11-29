@@ -94,6 +94,23 @@ namespace Util {
         return list.join(" ");
     }
 
+    //Update bundles disambiguate same-named files with a trailing marker: ".126", ".128"
+    //and ".129" pick the variant belonging to that W3 version, ".w3" marks a game folder
+    //copy whose plain name would collide with another file in the bundle (w3l ships an x86
+    //zlib1.dll next to the client x64 one). The marker is part of the shipped file name, so
+    //it has to come off the name the file is installed under. Longer markers are tested
+    //first so ".w3" never shortens a name that actually ends in a version marker.
+    inline QString stripVariantSuffix(const QString &fileName)
+    {
+        static const QStringList markers {".126", ".128", ".129", ".w3"};
+        foreach (const QString &marker, markers) {
+            if (fileName.endsWith(marker)) {
+                return fileName.left(fileName.length()-marker.length());
+            }
+        }
+        return fileName;
+    }
+
     inline QString fromCamelCase(const QString &s)
     {
         static QRegularExpression regExp1 {"(.)([A-Z][a-z]+)"};
