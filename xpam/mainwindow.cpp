@@ -595,26 +595,47 @@ void MainWindow::w3Exited() {
     status("W3 closed");
 }
 
-//Warns at startup when the active W3 install is not the version the client needs. The client
-//no longer patches W3 itself (the old xdelta3 incremental update is gone): the fix is a fresh
-//download from the Warcraft III tab, which brings the right version and its loader files.
-void MainWindow::checkW3Version(){
+//Fills one version's location label on the Warcraft III tab: the path when the install is the
+//version the client needs, otherwise an error in red (wrong version, or the version cannot be
+//read, e.g. the exe is gone). Runs whenever that version's tab is shown. It only reports and never
+//downloads anything: the player starts a fresh download from the same tab themselves.
+void MainWindow::refreshW3PathLabel(QString modeKey){
 
-    if (config->IS_PORTABLE) return;
+    modeKey = config->getCorrectW3Key(modeKey);
+    QLabel *label;
+    if (modeKey == config->W3_KEY_126)      label = ui->label_War126Path;
+    else if (modeKey == config->W3_KEY_128) label = ui->label_War128Path;
+    else                                    label = ui->label_War129Path;
 
-    //1.26 is a fixed repack and is not patched by the client
-    if (config->isW3126(config->ACTIVE_MODE_KEY)) return;
+    QString path = config->getW3Path(modeKey);
+    label->setStyleSheet("");
+    label->setToolTip(path);
 
-    if (config->getCurrentW3Path() == "") return; //active w3 version not installed
+    if (path == "") {
+        label->setText("NOT SET!");
+        return;
+    }
 
-    QString neededVersion = config->getCurrentW3Version();
-    QString w3version = W3::getInstalledVersion(config);
-    if (w3version==neededVersion) return;
+    QString neededVersion = config->getW3Version(modeKey);
+    QString w3version = W3::getInstalledVersion(config, modeKey);
+    if (w3version == neededVersion) {
+        label->setText(path);
+        return;
+    }
 
-    Logger::log("Wrong Warcraft III version, detected "+w3version+", needed "+neededVersion, config);
-    status("Wrong Warcraft III version "+w3version+", "+neededVersion+" is needed");
-    Util::msgbox("The Warcraft III folder has version "+w3version+", but this client needs "+neededVersion+".\n\n"
-                 "Download it again from the Warcraft III tab.");
+    QString error;
+    //Winutils::getFileVersion reports failure (missing/unreadable exe) as "ERROR n: ..."
+    if (w3version.isEmpty() || w3version.startsWith("ERROR")) {
+        Logger::log("Could not determine Warcraft III version in "+path+", needed "+neededVersion+": "+w3version, config);
+        error = config->getW3Exename(modeKey)+" missing or damaged, download the game again";
+    }
+    else {
+        Logger::log("Wrong Warcraft III version in "+path+", detected "+w3version+", needed "+neededVersion, config);
+        error = "wrong version "+w3version+" ("+neededVersion+" needed), download the game again";
+    }
+    label->setText(path+" - "+error);
+    label->setToolTip(path+"\n"+error);
+    label->setStyleSheet("color: red");
 }
 
 //Update client at startup
@@ -948,9 +969,6 @@ void MainWindow::updateFinished(bool restartNeeded, bool ok, bool isUpToDate, bo
         if (isUpToDate) {
             status("Client is up to date");
             Logger::log("Client is up to date", config);
-
-            //No new patch, now check the W3 install
-            checkW3Version();
 
             if (checkW3LoaderFiles()) {
                 Logger::log("W3 loader files need to be updated", config);
@@ -1358,15 +1376,13 @@ void MainWindow::setNewW3PathSetting(QString modeKey, QSettings *settings, QStri
     settings->setValue(modeKey + "/path", newPath);
     modeKey = config->getCorrectW3Key(modeKey);
     if (modeKey == config->W3_KEY_126) {
-        ui->label_War126Path->setText(newPath);
         config->W3PATH_126 = newPath;
     } else if (modeKey == config->W3_KEY_128) {
-        ui->label_War128Path->setText(newPath);
         config->W3PATH_128 = newPath;
     } else {
-        ui->label_War129Path->setText(newPath);
         config->W3PATH_129 = newPath;
     }
+    refreshW3PathLabel(modeKey);
 }
 
 //Set new W3 path for 1.26
@@ -1714,6 +1730,9 @@ void MainWindow::on_pushButtonClientConfig_clicked()
 void MainWindow::on_tabWidget_currentChanged(int index)
 {
     if (ui->tabWidget->widget(index)==ui->tabW3) {
+        //Check the version tab that is showing (switching versions is handled below)
+        on_tabWidgetWarcraft_currentChanged(ui->tabWidgetWarcraft->currentIndex());
+
         //W3l config
         qDebug() << config->W3l_CONFIG_PATH_126;
         QSettings settingsW3l126(config->W3l_CONFIG_PATH_126, QSettings::IniFormat);
@@ -1725,6 +1744,15 @@ void MainWindow::on_tabWidget_currentChanged(int index)
         watchConfigFile(config->DOTA_CONFIG_PATH);
         loadDotaOptions();
     }
+}
+
+//Re-checks the W3 install of the version tab just opened
+void MainWindow::on_tabWidgetWarcraft_currentChanged(int index)
+{
+    QWidget *page = ui->tabWidgetWarcraft->widget(index);
+    if (page == ui->tabW3_126)      refreshW3PathLabel(config->W3_KEY_126);
+    else if (page == ui->tabW3_128) refreshW3PathLabel(config->W3_KEY_128);
+    else if (page == ui->tabW3_129) refreshW3PathLabel(config->W3_KEY_129);
 }
 
 //Reads the DotA options out of config.dota.ini. Safe to call at any time: setChecked does not

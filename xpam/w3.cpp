@@ -48,17 +48,18 @@ const QString W3::TWS_MIX="W3TrueWidescreen.mix";
 const QString W3::TWS_MIX_OFF="W3TrueWidescreen.off";
 const QString W3::TWS_INI="W3TrueWidescreen.ini";
 
-QString W3::getInstalledVersion(Config * config) {
-    QString exename = config->getCurrentW3Exename()+"."+W3_LATEST;
-    QString fullPath = config->getCurrentW3Path()+"\\"+exename;
+QString W3::getInstalledVersion(Config * config, QString modeKey) {
+    QString dir = config->getW3Path(modeKey);
+    QString exename = config->getW3Exename(modeKey)+"."+W3_LATEST;
+    QString fullPath = dir+"\\"+exename;
     if (!QFile::exists(fullPath)) {
-        fullPath = config->getCurrentW3Path()+"\\"+config->getCurrentW3Exename();
+        fullPath = dir+"\\"+config->getW3Exename(modeKey);
     }
     Logger::log(fullPath, config);
     QString w3version = Winutils::getFileVersion(fullPath);
     if (w3version=="1.0.0.1") {
         //Pre 1.28.4
-        fullPath = config->getCurrentW3Path()+"\\war3.exe";
+        fullPath = dir+"\\war3.exe";
         w3version = Winutils::getFileVersion(fullPath);
     }
     return w3version;

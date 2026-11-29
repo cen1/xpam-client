@@ -54,7 +54,7 @@ public:
     explicit MainWindow(QWidget *parent = 0);
     ~MainWindow();
     void checkUpdates();
-    void checkW3Version();
+    void refreshW3PathLabel(QString modeKey);
     bool updatesEnabled;
     bool checkW3PathUnicode();
     void setNewW3PathSetting(QString modeKey, QSettings *settings, QString newPath);
@@ -117,6 +117,7 @@ private slots:
     void on_pushButtonClientConfig_clicked();
 
     void on_tabWidget_currentChanged(int index);
+    void on_tabWidgetWarcraft_currentChanged(int index);
     void configFileChanged(QString path);
     void reloadWatchedConfigs();
 

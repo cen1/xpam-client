@@ -48,7 +48,7 @@ public:
 
     static void sanityCheck(Config * config);
     //File version of the active version's installed exe, e.g. "1.28.5.7680"
-    static QString getInstalledVersion(Config * config);
+    static QString getInstalledVersion(Config * config, QString modeKey);
 
     //W3TrueWidescreen (1.26 only), see w3.cpp
     static bool trueWidescreenInstalled(Config * config);
