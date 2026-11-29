@@ -39,7 +39,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "QDesktopServices"
 #include "gproxy.h"
 #include "w3.h"
-#include "patcher.h"
 #include "updater.h"
 #include "config.h"
 #include "QMovie"
@@ -53,6 +52,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "bnethash.h"
 #include "rest.h"
 #include "livegames.h"
+#include "installmanifest.h"
 #include "QUrl"
 
 #ifndef WINUTILS_H
@@ -377,7 +377,10 @@ void MainWindow::on_pushButton128_clicked()
 void MainWindow::on_pushButton129_clicked()
 {
     if (changeActiveMode(config->W3_KEY_129, true)) {
-        Registry::writeRealmsIni(config->W3PATH_129, config->GPROXY_SERVER);
+        //Written in full by us every time, so always ours to remove on uninstall
+        if (Registry::writeRealmsIni(config->W3PATH_129, config->GPROXY_SERVER)) {
+            InstallManifest::add(config->EUROPATH, "file", config->W3PATH_129+"/realms.ini");
+        }
         if (ui->checkBox_gproxy_129->isChecked()) {
             //Regular GProxy relay: game connects to the local GProxy instance
             Registry::setBnetGatewayIndex(5);
@@ -592,58 +595,26 @@ void MainWindow::w3Exited() {
     status("W3 closed");
 }
 
-//Update W3 on startup
-bool MainWindow::checkW3Updates(){
+//Warns at startup when the active W3 install is not the version the client needs. The client
+//no longer patches W3 itself (the old xdelta3 incremental update is gone): the fix is a fresh
+//download from the Warcraft III tab, which brings the right version and its loader files.
+void MainWindow::checkW3Version(){
 
-    if (config->IS_PORTABLE) {
-        return true;
-    }
+    if (config->IS_PORTABLE) return;
 
     //1.26 is a fixed repack and is not patched by the client
-    if (config->isW3126(config->ACTIVE_MODE_KEY)) return false;
+    if (config->isW3126(config->ACTIVE_MODE_KEY)) return;
 
-    if (config->getCurrentW3Path() == "") return false; //active w3 version not installed
+    if (config->getCurrentW3Path() == "") return; //active w3 version not installed
 
     QString neededVersion = config->getCurrentW3Version();
+    QString w3version = W3::getInstalledVersion(config);
+    if (w3version==neededVersion) return;
 
-    //Either autopatch fails or there is no autopatch and W3 version is incorrect
-    QString w3version = Patcher::getCurrentW3Version(config);
-    if (w3version!=neededVersion) {
-        Logger::log("Warcraft needs to be updated, detected version "+w3version+", needed version "+neededVersion, config);
-
-        //Figure out which incremental version we need to dl
-        QRegularExpression rx("(\\.)");
-        QStringList query = w3version.split(rx);
-        if (query.size()<2) {
-            status("Could not parse w3 version");
-            Logger::log("Could not parse w3 version", config);
-            return false;
-        }
-        QString baseVersion = query.at(0)+"."+query.at(1)+"."+query.at(2);
-
-        bool goAhead=false;
-
-        if (config->ASK_FOR_W3_FAST_UPDATE) {
-            QMessageBox patchW3;
-            patchW3.setWindowTitle("Patch W3?");
-            patchW3.setText("Detected version "+w3version+", needed version "+neededVersion+". Click Yes to update automatically or No to update manually.");
-            patchW3.setStandardButtons(QMessageBox::Yes);
-            patchW3.addButton(QMessageBox::No);
-            patchW3.setDefaultButton(QMessageBox::No);
-            if (patchW3.exec() == QMessageBox::Yes) {
-                goAhead=true;
-            }
-        }
-        else {
-            goAhead=true;
-        }
-
-        if (goAhead) {
-            this->diffW3Update(baseVersion);
-            return true;
-        }
-    }
-    return false;
+    Logger::log("Wrong Warcraft III version, detected "+w3version+", needed "+neededVersion, config);
+    status("Wrong Warcraft III version "+w3version+", "+neededVersion+" is needed");
+    Util::msgbox("The Warcraft III folder has version "+w3version+", but this client needs "+neededVersion+".\n\n"
+                 "Download it again from the Warcraft III tab.");
 }
 
 //Update client at startup
@@ -939,60 +910,7 @@ void MainWindow::updateFinished(bool restartNeeded, bool ok, bool isUpToDate, bo
     ui->textBrowserUpdate->append("Updater finished");
     if (isStartupUpdate) hideSplashScreen();
 
-    //Do a diff W3 update
-    if (type==1 && ok) {
-        Logger::log("Diff update successful", config);
-        bool patchResult = Patcher::patch(config);
-
-        if (!patchResult) {
-            Patcher::cleanMetadata(config);
-            QMessageBox msgBox;
-            msgBox.setText("Unable to do fast incremental update to W3 "+config->getCurrentW3Version()+".");
-            msgBox.setStandardButtons(QMessageBox::Yes);
-            if(msgBox.exec() == QMessageBox::Yes){
-                //Execute manual update
-                //on_pushButton_updateW3_released();
-            }
-        }
-        else {
-            ui->tabWidget->setCurrentWidget(ui->tabLauncher);
-            if (checkW3Updates()) {
-                enableButtons=false;
-            }
-            else {
-                //Return 0 means no updates are needed (anymore), go to initial tab
-                int mapret = checkMapUpdates();
-                if (mapret==0) {
-                    ui->tabWidget->setCurrentWidget(ui->tabLauncher);
-                    postUpdate();
-                }
-                else if (mapret==1) {
-                    enableButtons=false;
-                }
-            }
-        }
-    }
-    else if (type==1 && !ok) {
-        status("Could not find an incremental W3 patch, full upgrade needed.");
-        Logger::log("Could not find an incremental W3 patch, full upgrade needed.", config);
-        QMessageBox msgBox;
-        msgBox.setText("Unable to do fast incremental update to W3 "+config->getCurrentW3Version()+".");
-        msgBox.setStandardButtons(QMessageBox::Yes);
-        if(msgBox.exec() == QMessageBox::Yes){
-            //Execute manual update
-            //on_pushButton_updateW3_released();
-        }
-    }
-    /*else if (type==2 && !ok) {
-        status("Full W3 update failed, you will have to update manually.");
-        Logger::log("Full W3 update failed, you will have to update manually.", config);
-        ui->pushButton_updateW3->setText("Perform full W3 update (1GB download)");
-    }*/
-    else if (type==2 && canceled) {
-        status("Full W3 update was canceled.");
-        Logger::log("Full W3 update was canceled.", config);
-    }
-    else if (type==4 && ok) {
+    if (type==4 && ok) {
         Logger::log("Map download successful", config);
         if (checkMapUpdates()==0) {
             ui->tabWidget->setCurrentWidget(ui->tabLauncher);
@@ -1031,28 +949,21 @@ void MainWindow::updateFinished(bool restartNeeded, bool ok, bool isUpToDate, bo
             status("Client is up to date");
             Logger::log("Client is up to date", config);
 
-            //No new patch, now check if W3 needs updating
-            if (checkW3Updates()) {
-                Logger::log("W3 needs to be updated", config);
+            //No new patch, now check the W3 install
+            checkW3Version();
+
+            if (checkW3LoaderFiles()) {
+                Logger::log("W3 loader files need to be updated", config);
                 enableButtons=false;
             }
             else {
-                //No W3 updates needed
-                Logger::log("W3 is up to date", config);
-
-                if (checkW3LoaderFiles()) {
-                    Logger::log("W3 loader files need to be updated", config);
-                    enableButtons=false;
+                //Return 0 means no updates are needed (anymore), go to initial tab
+                int mapret = checkMapUpdates();
+                if (mapret==0) {
+                    ui->tabWidget->setCurrentWidget(ui->tabLauncher);
                 }
-                else {
-                    //Return 0 means no updates are needed (anymore), go to initial tab
-                    int mapret = checkMapUpdates();
-                    if (mapret==0) {
-                        ui->tabWidget->setCurrentWidget(ui->tabLauncher);
-                    }
-                    else if (mapret==1) {
-                        enableButtons=false;
-                    }
+                else if (mapret==1) {
+                    enableButtons=false;
                 }
             }
 
@@ -1495,39 +1406,6 @@ void MainWindow::on_pushButton_war129Clear_clicked()
 {
     QSettings settings(config->XPAM_CONFIG_PATH, QSettings::IniFormat);
     setNewW3PathSetting(config->W3_KEY_129, &settings, "");
-}
-
-//Diff W3 update
-void MainWindow::diffW3Update(QString version) {
-    Logger::log("Starting quick W3 update", config);
-
-    isStartupUpdate=false;
-    ui->textBrowserUpdate->clear();
-
-    ui->pushButtonBU->setEnabled(false);
-
-    ui->tabWidget->setCurrentWidget(ui->tabUpdate);
-    lockTabs(ui->tabWidget->currentIndex());
-
-    updater=new Updater(config, 1, version);
-    upt=new QThread();
-    updater->moveToThread(upt);
-
-    QObject::connect(upt, SIGNAL(started()), updater, SLOT(startUpdate()));
-    QObject::connect(updater, SIGNAL(updateFinished(bool, bool, bool, bool, int)), this, SLOT(updateFinished(bool, bool, bool, bool, int)));
-    QObject::connect(updater, SIGNAL(sendLine(QString)), this, SLOT(logUpdate(QString)));
-    QObject::connect(updater, SIGNAL(sendLine(QString)), ui->textBrowserUpdate, SLOT(append(QString)), Qt::QueuedConnection);
-    QObject::connect(updater, SIGNAL(modifyLastLine(QString)), this, SLOT(modifyLastLineSlot(QString)));
-
-    QObject::connect(this, SIGNAL(cancelUpdate()), updater, SLOT(cancelUpdate()));
-
-    QObject::connect(updater, SIGNAL(updateFinished(bool, bool, bool, bool, int)), upt, SLOT(quit()));
-    QObject::connect(updater, SIGNAL(updateFinished(bool, bool, bool, bool, int)), updater, SLOT(deleteLater()));
-    QObject::connect(upt, SIGNAL(finished()), upt, SLOT(deleteLater()));
-
-    updateInProgress=true;
-
-    upt->start();
 }
 
 bool MainWindow::checkW3PathUnicode() {

@@ -61,7 +61,6 @@ public:
     QString APPDATA_BNET_DOWNLOADS;
     QString SYSTEM;
     QString GPROXY_SERVER;
-    bool ASK_FOR_W3_FAST_UPDATE;
     bool HAS_QUICK_PATCH;
     bool IS_PORTABLE;
 

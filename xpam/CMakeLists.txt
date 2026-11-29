@@ -13,10 +13,10 @@ set(XPAM_SOURCES
     w3.cpp
     test.cpp
     mpq.cpp
-    patcher.cpp
     bnethash.cpp
     rest.cpp
     livegames.cpp
+    installmanifest.cpp
 )
 
 # Header files
@@ -36,10 +36,10 @@ set(XPAM_HEADERS
     test.h
     mpq.h
     logger.h
-    patcher.h
     bnethash.h
     rest.h
     livegames.h
+    installmanifest.h
 )
 
 # UI files

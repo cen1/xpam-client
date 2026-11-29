@@ -32,6 +32,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "winutils.h"
 #include "logger.h"
 #include "registry.h"
+#include "installmanifest.h"
 
 const QString W3::W3_126="126";
 const QString W3::W3_LATEST="LATEST";
@@ -46,6 +47,22 @@ const QString W3::W3_LATEST="LATEST";
 const QString W3::TWS_MIX="W3TrueWidescreen.mix";
 const QString W3::TWS_MIX_OFF="W3TrueWidescreen.off";
 const QString W3::TWS_INI="W3TrueWidescreen.ini";
+
+QString W3::getInstalledVersion(Config * config) {
+    QString exename = config->getCurrentW3Exename()+"."+W3_LATEST;
+    QString fullPath = config->getCurrentW3Path()+"\\"+exename;
+    if (!QFile::exists(fullPath)) {
+        fullPath = config->getCurrentW3Path()+"\\"+config->getCurrentW3Exename();
+    }
+    Logger::log(fullPath, config);
+    QString w3version = Winutils::getFileVersion(fullPath);
+    if (w3version=="1.0.0.1") {
+        //Pre 1.28.4
+        fullPath = config->getCurrentW3Path()+"\\war3.exe";
+        w3version = Winutils::getFileVersion(fullPath);
+    }
+    return w3version;
+}
 
 //True if either name is present, i.e. the mod is in the folder at all. Users without it
 //installed must not see errors from the option, since the client never ships the files.
@@ -111,6 +128,8 @@ bool W3::setTrueWidescreen(Config * config, bool enable, int menuLayout, QString
         err="Could not rename "+active+" to "+parked;
         return false;
     }
+    //The parked name is ours, the uninstaller would not know it from the installed .mix
+    InstallManifest::add(config->EUROPATH, "file", parked);
     return true;
 }
 

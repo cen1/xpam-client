@@ -37,7 +37,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "QCryptographicHash"
 #include "QTextStream"
 #include "QEventLoop"
-#include "QRandomGenerator"
 
 #include "quazip.h"
 #include "util.h"
@@ -45,6 +44,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "registry.h"
 #include "mpq.h"
 #include "logger.h"
+#include "installmanifest.h"
 
 DlResponse::DlResponse(bool success, QString errorMessage, QByteArray data) : success(success), errorMessage(errorMessage), data(data) {}
 
@@ -62,8 +62,8 @@ QByteArray DlResponse::getData() {
 
 /* Types
  * 0 = client
- * 1 = diff w3 patch
- * 2 = full w3 upate
+ * 1 = (removed) diff w3 patch, applied with xdelta3
+ * 2 = (removed) full w3 update, replaced by the Warcraft III tab download (W3DownloadDialog)
  * 3 = beta
  * 4 = map
  * 5 = quick loader patch
@@ -189,8 +189,8 @@ void Updater::startUpdate() {
         return;
     }
     else if (setResult==2){
-        //No W3 patch found
-        Logger::log("No W3 patch found to dl", config);
+        //The requested map is not published
+        Logger::log("Requested download not found in update json", config);
         emit updateFinished(restartNeeded, false, false, false, type);
         return;
     }
@@ -219,14 +219,7 @@ void Updater::startUpdate() {
     }
 
     QString mirrorUrl = mirrors[mirrorno];
-    if (type==2) {
-        int mn = getRandomMirror();
-        mirrorUrl = mirrors.at(mn);
-        emit sendLine("Downloading from random: mirror "+(QString::number(mn))+" ("+mirrorUrl+")");
-    }
-    else {
-        emit sendLine("Downloading from: mirror "+(QString::number(mirrorno))+" ("+mirrorUrl+")");
-    }
+    emit sendLine("Downloading from: mirror "+(QString::number(mirrorno))+" ("+mirrorUrl+")");
 
     QUrl url(mirrorUrl);
 
@@ -372,6 +365,12 @@ bool Updater::instructions() {
                     return false;
                 }
                 if (midParam=="newxpam.exe") restartNeeded=true;
+
+                //Game folders are outside EUROPATH, so the uninstaller only finds what we
+                //put there through the install manifest
+                if (l.last().startsWith("W3PATH")) {
+                    InstallManifest::add(config->EUROPATH, "file", dstPath+"/"+dstFile);
+                }
             }
             else if (l[0]=="DELETE") {
                 emit sendLine("Deleting "+midParam);
@@ -418,6 +417,11 @@ bool Updater::updateMPQ(QString w3path)
             QStringList l = line.split(" ");
 
             if (l[0]=="O") {
+                //Keep the untouched archive for the uninstaller the first time we patch it
+                if (!InstallManifest::recordMpq(config->EUROPATH, w3path+"/"+l[1])) {
+                    emit sendLine("Could not back up "+w3path+"/"+l[1]+" for the uninstaller");
+                    return false;
+                }
                 if (mpq.open(w3path+"\\"+l[1])==false) {
                     emit sendLine(Util::getLastErrorMsg()+config->getCurrentW3Path()+"\\"+l[1]);
                     return false;
@@ -525,14 +529,7 @@ void Updater::receiveFinishdl() {
         mirrorno++;
 
         QString mirrorUrl = mirrors[mirrorno];
-        if (type==2) {
-            int mn = getRandomMirror();
-            mirrorUrl = mirrors.at(mn);
-            emit sendLine("Downloading from random: mirror "+(QString::number(mn))+" ("+mirrorUrl+")");
-        }
-        else {
-            emit sendLine("Downloading from: mirror "+(QString::number(mirrorno))+" ("+mirrorUrl+")");
-        }
+        emit sendLine("Downloading from: mirror "+(QString::number(mirrorno))+" ("+mirrorUrl+")");
 
         QUrl url(mirrorUrl);
 
@@ -617,19 +614,6 @@ int Updater::setCurrentPlusOneJson() {
             emit sendLine("Beta patch is current. Xpam is up to date");
             return 0;
         }
-    }
-    else if (type==1 || type==2) {
-        //Full or partial W3 update
-        emit sendLine("Requested patch: full or quick W3 update");
-        QString key = jsonKey;
-        QStringList keys = obj.keys();
-
-        if (!keys.contains(key)) {
-            emit sendLine("No W3 patch exists.");
-            return 2;
-        }
-        value=obj.value(jsonKey);
-        real=value.toObject();
     }
     else if (type==4) {
         //Map download
@@ -805,50 +789,11 @@ void Updater::renamePatchMpqForLatestW3(Config *config) {
         QFile modMpq(p+"\\War3Mod.mpq");
         if (!modMpq.exists()) {
             QFile patchMpq(p+"\\War3Patch.mpq");
-            if (patchMpq.exists()) {
-                patchMpq.copy(p+"\\War3Mod.mpq");
+            if (patchMpq.exists() && patchMpq.copy(p+"\\War3Mod.mpq")) {
+                //Only when we create it: a War3Mod.mpq the game shipped is never touched
+                InstallManifest::add(config->EUROPATH, "file", p+"/War3Mod.mpq");
             }
         }
     }
 }
 
-void Updater::cancelUpdate() {
-    this->downloader->reply->abort();
-    this->downloader->deleteLater();
-    emit sendLine("Update ABORTED BY USER");
-    emit updateFinished(false, true, true, true, type);
-}
-
-int Updater::getRandomMirror() {
-
-    QString mirrorsTried="";
-    for (int i=0; i<this->usedMirrors.size(); i++) {
-        mirrorsTried+=QString::number(this->usedMirrors.at(i))+"..";
-    }
-    if (mirrorsTried=="") {
-        emit sendLine("Mirrors tried so far: none");
-    }
-    else {
-        emit sendLine("Mirrors tried so far: "+mirrorsTried);
-    }
-
-    //bounded() is half open, so the range has to be the mirror count to reach the last one.
-    //With a fixed range of 3 the fourth mirror was never picked, and once all of the reachable
-    //ones had been tried the loop below had nothing left to find and spun forever.
-    int high=(int)this->mirrors.size();
-    int low=0;
-    if (this->usedMirrors.size() >= this->mirrors.size()) {
-        emit sendLine("Every mirror has been tried already");
-        return high-1;
-    }
-
-    int mirrorNo = QRandomGenerator::global()->bounded(low, high);
-    while (this->usedMirrors.contains(mirrorNo)) {
-        mirrorNo = QRandomGenerator::global()->bounded(low, high);
-    }
-    //Does not contain
-    this->usedMirrors.append(mirrorNo);
-
-    emit sendLine("Picked random mirror: "+QString::number(mirrorNo));
-    return mirrorNo;
-}

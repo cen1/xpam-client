@@ -47,7 +47,6 @@ signals:
     void startW3();                 //starts w3
     void startUpdate();             //starts the update
     void updateCheckFinished();     //terminates the splash screen event loop
-    void cancelUpdate();
     void terminateCurrentGproxyInstance();
     void cancelTorrentDownload();
 
@@ -55,7 +54,7 @@ public:
     explicit MainWindow(QWidget *parent = 0);
     ~MainWindow();
     void checkUpdates();
-    bool checkW3Updates();
+    void checkW3Version();
     bool updatesEnabled;
     bool checkW3PathUnicode();
     void setNewW3PathSetting(QString modeKey, QSettings *settings, QString newPath);
@@ -177,7 +176,6 @@ private:
     void revertTrueWidescreen(bool state);
     int trueWidescreenMenuLayout();
 
-    void diffW3Update(QString version);
     int checkMapUpdates();
     int loadMapEntries(const QByteArray &jsonba);
     bool resolveMapEntry(const QJsonObject &mapEntry, QString &fullPath, bool &complete);

@@ -79,11 +79,9 @@ private:
     QByteArray      jsonba;
     QJsonObject     real;
     QStringList     mirrors;
-    QVector<int>    usedMirrors;
     QElapsedTimer   progressTime;
     int             latestVersion;
     bool            restartNeeded;
-    bool            isW3Update;
     QString         w3PathOverride;
 
     bool extractZip();
@@ -91,7 +89,6 @@ private:
     bool updateMPQ(QString w3path);
 
     int setCurrentPlusOneJson();
-    int getRandomMirror();
 
 signals:
     void updateFinished(bool restartNeeded, bool ok, bool isUpToDate, bool canceled, int type);
@@ -104,7 +101,6 @@ public slots:
     void startUpdate();
     void receiveProgress(qint64 bytesReceived, qint64 bytesTotal);
     void receiveFinishdl();
-    void cancelUpdate();
 };
 
 

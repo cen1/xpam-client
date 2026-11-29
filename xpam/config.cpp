@@ -96,7 +96,6 @@ Config::Config()
     APPDATA_BNET_DOWNLOADS = Winutils::getAppDataLocal()+"/Blizzard/Warcraft III/BattleNet/Downloads";
     SYSTEM      = Winutils::getSystem32();
 
-    ASK_FOR_W3_FAST_UPDATE = true;
     HAS_QUICK_PATCH=true;
 
     DOTA_CONFIG_PATH = W3PATH_126+"/config.dota.ini";
